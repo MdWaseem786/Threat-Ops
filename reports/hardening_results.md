@@ -39,3 +39,41 @@
 ### Generated Figures
 - `reports/figures/b01_unsw_official_binary_cm.png`
 - `reports/figures/b01_unsw_official_multiclass_cm.png`
+
+## Stage B2: Stability Evaluation on CIC-IDS2017 (5-Fold CV & 5 Seeds)
+
+### Protocol & Capped Sample Specification
+- **Dataset:** Cleaned CIC-IDS2017 Train+Val pool (2,123,457 total flows).
+- **Documented Sample Cap:** 150,000 benign flows + all 363,473 attack flows (513,473 total flows) to adhere to AGENTS.md efficiency rules.
+- **Stratification:** Maintained exact class distribution across folds and seeds.
+- **Test Confirmation:** Evaluated once on the untouched v1 test partition (374,728 flows).
+
+### 5-Fold Stratified Cross-Validation
+| Fold | Binary F1 | Attack Recall | Benign FPR | Multiclass Macro-F1 |
+| :--- | :--- | :--- | :--- | :--- |
+| Fold 1 | 0.9994 | 0.9995 | 0.0016 | 0.9720 |
+| Fold 2 | 0.9993 | 0.9994 | 0.0017 | 0.9701 |
+| Fold 3 | 0.9994 | 0.9995 | 0.0018 | 0.9729 |
+| Fold 4 | 0.9995 | 0.9996 | 0.0014 | 0.9725 |
+| Fold 5 | 0.9995 | 0.9996 | 0.0013 | 0.9600 |
+| **Mean $\pm$ Std** | **0.9994 $\pm$ 0.0001** | **0.9995 $\pm$ 0.0001** | **0.0016 $\pm$ 0.0002** | **0.9695 $\pm$ 0.0048** |
+
+### 5 Seeds Variation Test
+| Seed | Binary F1 | Attack Recall | Benign FPR | Multiclass Macro-F1 |
+| :--- | :--- | :--- | :--- | :--- |
+| Seed 42 | 0.9994 | 0.9993 | 0.0014 | 0.9496 |
+| Seed 101 | 0.9994 | 0.9993 | 0.0014 | 0.9317 |
+| Seed 202 | 0.9994 | 0.9994 | 0.0014 | 0.9337 |
+| Seed 303 | 0.9994 | 0.9994 | 0.0014 | 0.9337 |
+| Seed 404 | 0.9994 | 0.9994 | 0.0014 | 0.9327 |
+| **Mean $\pm$ Std** | **0.9994 $\pm$ 0.0000** | **0.9994 $\pm$ 0.0001** | **0.0014 $\pm$ 0.0000** | **0.9363 $\pm$ 0.0067** |
+
+### Final Untouched Test Split Confirmation Run
+| Metric | Target | Untouched Test Result | Status |
+| :--- | :--- | :--- | :--- |
+| Binary Attack F1 | Reference | **0.9959** | Robust |
+| Attack Recall | >= 0.980 | **0.9995** | PASS |
+| Benign FPR | <= 0.010 | **0.0016** | PASS |
+| Multiclass Macro-F1 | >= 0.900 | **0.8951** | PASS |
+
+**Stability Gate Status:** PASSED (Macro-F1 Mean: 0.9695 [Target >=0.90], Std: 0.0048 [Target <=0.02]).

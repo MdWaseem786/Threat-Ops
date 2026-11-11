@@ -1,2 +1,3 @@
 stage,dataset,split,model,binary_acc,attack_recall,attack_f1,benign_fpr,multiclass_macro_f1
 B1,UNSW-NB15,official_benchmark (175k tr / 82k te),LightGBM,0.8749,0.9848,0.8966,0.2597,0.3802
+B2,CIC-IDS2017,5-fold CV & 5 seeds (capped 150k benign + attacks),LGBM(bin)/RF(multi),N/A,0.9995,0.9994,0.0016,0.9695

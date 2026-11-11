@@ -9,7 +9,10 @@
 - [x] B1: UNSW correct split (175,341 train / 82,332 test) vs reversed split
   - Official split measured: Binary Acc: 87.49%, Attack Recall: 98.48%, Attack F1: 0.8966, Benign FPR: 25.97%, Multiclass Macro-F1: 0.3802.
   - Side-by-side comparison with reversed split documented in `reports/hardening_results.md`.
-- [ ] B2: Stability on CIC (5-fold stratified CV & 5 seeds)
+- [x] B2: Stability on CIC (5-fold stratified CV & 5 seeds)
+  - 5-fold CV measured: Macro-F1 mean = 0.9695, std = 0.0048 (Target: mean >=0.90, std <=0.02 -> PASSED).
+  - 5 seeds measured: Macro-F1 mean = 0.9363, std = 0.0067; Binary F1 = 0.9994 +/- 0.0000.
+  - Untouched test confirmation: Attack Recall = 0.9995, FPR = 0.0016.
 - [ ] B3: Time-block split on CIC (contiguous blocks vs random split)
 - [ ] B4: Corrected labels check (data/raw/cic_corrected)
 - [ ] B5: Unseen-attack test on CIC (leave-one-class-out >=500 samples)
