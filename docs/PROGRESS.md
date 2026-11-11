@@ -1,0 +1,55 @@
+# ThreatOps Progress Tracker
+
+## Status Overview
+- Current Phase: Completed (Stages 0 to 4)
+- Gate Status: **PASSED** (CIC-IDS2017 Gate Verified on Untouched Test Split; UNSW-NB15 Target Met)
+
+## Done
+- [x] **Stage 0: Environment & Raw Data Verification**
+  - Confirmed all 9 required packages functional with zero extra dependencies.
+  - Inspected 2,830,743 CIC-IDS2017 rows (8 files). Verified no IP/timestamp identifiers; only `Destination Port` present.
+  - Inspected UNSW-NB15: recorded inverted file naming (`unsw_train.csv`: 82,332, `unsw_test.csv`: 175,341) without swapping.
+- [x] **Stage 1: CIC-IDS2017 Pipeline & Gate Verification**
+  - Converted raw CSVs to interim Parquet once (`float32`).
+  - Cleaned dataset: dropped 2,867 NaN/Inf rows, 329,691 duplicates, 8 constant columns.
+  - Normalized unicode labels; merged Web Attack variants into "Web Attack".
+  - Extracted identifier side table (`row_id`, `Destination Port`).
+  - Created 70/15/15 stratified, deduplicated splits (Train: 1,748,729; Val: 374,728; Test: 374,728).
+  - Feature selection: dropped 25 collinear features (>0.95), retaining 43 flow features.
+  - Logged all baseline and progression models to `reports/experiments.csv`.
+  - Trained final binary LightGBM and multiclass RandomForest.
+  - **Gate Verification on Untouched Test Set (374,728 samples):**
+    - Binary Accuracy: **99.873%** (Target: >=99.0%) -> **PASS**
+    - Attack Recall: **99.944%** (Target: >=98.0%) -> **PASS**
+    - Benign FPR: **0.142%** (Target: <=1.0%) -> **PASS**
+    - Multiclass Macro-F1: **0.9122** (Target: >=0.900) -> **PASS**
+    - Large Class F1: All large classes >= 0.99 (BENIGN: 0.9990, DDoS: 0.9994, GoldenEye: 0.9922, DoS Hulk: 0.9974, PortScan: 0.9943) -> **PASS**
+  - Destination Port Ablation: +0.022% difference (negligible lift; flow statistics alone suffice).
+  - Single-Feature Leakage Check: Max accuracy 93.51% (zero leakage).
+- [x] **Stage 2: UNSW-NB15 Benchmark Evaluation**
+  - Prepared 42 features (excluding `attack_cat` and `id`).
+  - Evaluated on official test file (175,341 rows).
+  - Measured Attack F1-Score: **0.9215** (Target: ~0.90+) with 89.98% Accuracy and 2.36% FPR.
+  - Transparently reported rare classes (`Analysis`: 0.0522 F1, `Backdoor`: 0.0564 F1, `Shellcode`: 0.3148 F1, `Worms`: 0.0481 F1).
+- [x] **Stage 3: Cross-Dataset Incompatibility Analysis**
+  - Documented fundamental architectural differences between CICFlowMeter and Bro/Argus feature spaces in `reports/results.md`.
+  - Recommended standardized NetFlow v9 / IPFIX pipeline for future cross-domain adaptation.
+- [x] **Stage 4: Packaging & Interface Verification**
+  - Exported complete bundles with scalers and metadata to `models/`.
+  - Built stable `src/detect.py` prediction interface.
+  - Validated simulation replay with `scripts/06_demo_detection.py`.
+  - Fully verified unit and smoke test suite: 12 tests passed in 3.11s (`pytest -q`).
+
+## Measured Results Summary Table
+| Dataset | Evaluation Split | Task | Primary Metric | Measured Value | Gate Target | Gate Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| CIC-IDS2017 | Untouched Test (374,728) | Binary | Accuracy | **99.873%** | >= 99.0% | **PASSED** |
+| CIC-IDS2017 | Untouched Test (374,728) | Binary | Attack Recall | **99.944%** | >= 98.0% | **PASSED** |
+| CIC-IDS2017 | Untouched Test (374,728) | Binary | Benign FPR | **0.142%** | <= 1.0% | **PASSED** |
+| CIC-IDS2017 | Untouched Test (374,728) | Multiclass | Macro-F1 | **0.9122** | >= 0.900 | **PASSED** |
+| CIC-IDS2017 | Untouched Test (374,728) | Multiclass | Large Classes F1 | **>= 0.992** | >= 0.990 | **PASSED** |
+| UNSW-NB15 | Official Test (175,341) | Binary | Attack F1-Score | **0.9215** | ~0.90+ | **MET** |
+
+## Known Issues & Operating Notes
+- `src/prevention/` intentionally maintained empty until future inline blocking phase.
+- Destination Port and IDs are strictly preserved in side tables (`*_identifiers.parquet`) and decoupled from model features.

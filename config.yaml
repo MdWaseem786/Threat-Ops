@@ -1,0 +1,75 @@
+seed: 42
+
+paths:
+  raw_cic_dir: "data/raw/cic"
+  raw_unsw_dir: "data/raw/unsw"
+  interim_dir: "data/interim"
+  processed_dir: "data/processed"
+  models_dir: "models"
+  reports_dir: "reports"
+  figures_dir: "reports/figures"
+
+datasets:
+  cic_ids2017:
+    name: "cic_ids2017"
+    raw_glob: "data/raw/cic/*.csv"
+    interim_parquet: "data/interim/cic_ids2017.parquet"
+    processed_parquet: "data/processed/cic_ids2017_cleaned.parquet"
+    side_table_parquet: "data/processed/cic_ids2017_identifiers.parquet"
+    encoding: "latin-1"
+    label_column: "Label"
+    binary_label_column: "is_attack"
+    identifier_columns:
+      - "Destination Port"
+    columns_to_drop:
+      - "Fwd Header Length.1"
+    label_groupings:
+      "Web Attack  Brute Force": "Web Attack"
+      "Web Attack  XSS": "Web Attack"
+      "Web Attack  Sql Injection": "Web Attack"
+      "Web Attack - Brute Force": "Web Attack"
+      "Web Attack - XSS": "Web Attack"
+      "Web Attack - Sql Injection": "Web Attack"
+    benign_label: "BENIGN"
+    rare_threshold: 50
+    split:
+      train_ratio: 0.70
+      val_ratio: 0.15
+      test_ratio: 0.15
+      stratify: true
+      deduplicate: true
+    sample_cap:
+      max_benign_rows: 300000
+
+  unsw_nb15:
+    name: "unsw_nb15"
+    raw_train_file: "data/raw/unsw/unsw_train.csv"
+    raw_test_file: "data/raw/unsw/unsw_test.csv"
+    interim_train_parquet: "data/interim/unsw_train.parquet"
+    interim_test_parquet: "data/interim/unsw_test.parquet"
+    processed_train_parquet: "data/processed/unsw_train_cleaned.parquet"
+    processed_test_parquet: "data/processed/unsw_test_cleaned.parquet"
+    side_table_parquet: "data/processed/unsw_identifiers.parquet"
+    encoding: "utf-8"
+    label_column: "attack_cat"
+    binary_label_column: "label"
+    identifier_columns:
+      - "id"
+    columns_to_drop:
+      - "id"
+    benign_label: "Normal"
+    rare_threshold: 50
+    split:
+      val_ratio_from_train: 0.15
+      stratify: true
+      deduplicate: false
+    sample_cap:
+      max_benign_rows: 300000
+
+gate:
+  binary_accuracy_min: 0.99
+  attack_recall_min: 0.98
+  benign_fpr_max: 0.01
+  multiclass_f1_large_min: 0.99
+  multiclass_macro_f1_min: 0.90
+
