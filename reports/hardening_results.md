@@ -77,3 +77,99 @@
 | Multiclass Macro-F1 | >= 0.900 | **0.8951** | PASS |
 
 **Stability Gate Status:** PASSED (Macro-F1 Mean: 0.9695 [Target >=0.90], Std: 0.0048 [Target <=0.02]).
+
+## Stage B3: Time-Block Contiguous Split on CIC-IDS2017
+
+### Method and assumptions
+- The CIC-IDS2017 CSVs have no timestamp column. Assumption: row order inside each daily file is roughly chronological. This is not verified.
+- Each daily file was cut into contiguous blocks: first 70% train, next 15% validation (not used for tuning here), last 15% test.
+- **Control:** the same data, features and models, but a random stratified 70/15/15 split. The difference between the two columns is therefore the split, not the model or sample size.
+- Models: LightGBM (binary) and RandomForest (multiclass), trained on a capped sample (150,000 benign rows plus all attack rows), seed 42, a single run (no confidence interval; see B2 for variance).
+- Multiclass test rows whose class is absent from the train block are excluded and listed below. Macro-F1 averages only the classes present in that test set, so the two columns' macro-F1 values are NOT strictly comparable when the class mix differs.
+
+### Results (measured)
+| Metric | Random-split control | Time-block | Difference |
+| :--- | :--- | :--- | :--- |
+| Binary accuracy | 99.87% | 99.43% | -0.44 pts |
+| Attack recall | 99.95% | 92.38% | -7.57 pts |
+| Attack F1 | 0.9963 | 0.9520 | -0.0443 |
+| Benign FPR | 0.143% | 0.110% | -0.033 pts |
+| Multiclass macro-F1 (see note) | 0.9203 | 0.8454 | -0.0749 |
+| Test rows | 387,452 | 397,420 | |
+| Test rows with an identical feature vector in train | 58,205 (15.0%) | 63,368 (15.9%) | |
+
+**Reading:** The time-block split scored lower than the matched random split. (Reporting thresholds are my convention, not a statistical test: 0.005 attack-F1, 0.02 macro-F1.) A single seed cannot separate a real effect from noise on the small classes.
+
+For reference only (v1 used larger models and the full training data, so it is not a like-for-like comparison): attack F1 0.9963, macro-F1 0.9122.
+
+### Test rows not seen in train (identical-vector rows removed)
+| Metric | Random-split control | Time-block |
+| :--- | :--- | :--- |
+| Rows | 329,247 | 334,052 |
+| Attack rows | 50,381 | 9,535 |
+| Attack recall | 99.93% | 80.57% |
+| Benign FPR | 0.10% | 0.11% |
+
+Identical here means identical in the selected features only.
+
+### Share of each attack class flagged as an attack (binary model)
+| Class | Control rows | Control flagged | Time-block rows | Time-block flagged |
+| :--- | :--- | :--- | :--- | :--- |
+| Bot | 292 | 96.92% | 316 | 0.00% |
+| DDoS | 19,203 | 99.96% | 2,911 | 98.76% |
+| DoS GoldenEye | 1,543 | 100.00% | 5,362 | 72.98% |
+| DoS Hulk | 25,927 | 99.99% | 0 | n/a |
+| DoS Slowhttptest | 784 | 99.62% | 0 | n/a |
+| DoS slowloris | 808 | 99.88% | 0 | n/a |
+| FTP-Patator | 890 | 99.89% | 0 | n/a |
+| Heartbleed | 1 | 100.00% | 11 | 0.00% |
+| Infiltration | 5 | 20.00% | 0 | n/a |
+| PortScan | 16,486 | 99.99% | 14,966 | 99.75% |
+| SSH-Patator | 516 | 99.42% | 740 | 99.46% |
+| Web Attack | 322 | 99.07% | 0 | n/a |
+
+### Test classes absent from the train block (excluded from multiclass scoring)
+- Heartbleed: 11 rows
+
+### Data alignment notes
+- test: column 'Fwd URG Flags' was missing; filled with train-block mode np.int64(0) (train has 2 distinct values in that column)
+- test: column 'CWE Flag Count' was missing; filled with train-block mode np.int64(0) (train has 2 distinct values in that column)
+
+### Rows per class in each time block
+| Class | Train | Val | Test |
+| :--- | :--- | :--- | :--- |
+| BENIGN | 1,420,827 | 343,888 | 373,114 |
+| Bot | 1,505 | 127 | 316 |
+| DDoS | 101,185 | 23,922 | 2,911 |
+| DoS GoldenEye | 1,122 | 3,802 | 5,362 |
+| DoS Hulk | 172,846 | 0 | 0 |
+| DoS Slowhttptest | 5,228 | 0 | 0 |
+| DoS slowloris | 5,385 | 0 | 0 |
+| FTP-Patator | 5,931 | 0 | 0 |
+| Heartbleed | 0 | 0 | 11 |
+| Infiltration | 32 | 4 | 0 |
+| PortScan | 70,946 | 23,996 | 14,966 |
+| SSH-Patator | 2,002 | 698 | 740 |
+| Web Attack | 2,143 | 0 | 0 |
+
+### Per-class multiclass results, time-block test set
+| Class | Precision | Recall | F1 | Support |
+| :--- | :--- | :--- | :--- | :--- |
+| BENIGN | 0.9946 | 0.9981 | 0.9963 | 373,114 |
+| Bot | 0.3894 | 0.2785 | 0.3247 | 316 |
+| DDoS | 0.9979 | 0.9842 | 0.9910 | 2,911 |
+| DoS GoldenEye | 1.0000 | 0.6882 | 0.8153 | 5,362 |
+| DoS Hulk | n/a | n/a | n/a | 0 (not in test block) |
+| DoS Slowhttptest | n/a | n/a | n/a | 0 (not in test block) |
+| DoS slowloris | n/a | n/a | n/a | 0 (not in test block) |
+| FTP-Patator | n/a | n/a | n/a | 0 (not in test block) |
+| Infiltration | n/a | n/a | n/a | 0 (not in test block) |
+| PortScan | 0.9999 | 0.9939 | 0.9969 | 14,966 |
+| SSH-Patator | 1.0000 | 0.9014 | 0.9481 | 740 |
+| Web Attack | n/a | n/a | n/a | 0 (not in test block) |
+
+### Figures
+- reports/figures/b03_time_block_binary_cm.png
+- reports/figures/b03_time_block_multiclass_cm.png
+- reports/figures/b03_random_control_binary_cm.png
+- reports/figures/b03_random_control_multiclass_cm.png

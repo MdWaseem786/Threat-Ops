@@ -62,3 +62,4 @@ def prepare_unsw_matrices(
     le.fit(train_df["attack_cat"].values)
     
     return X_train, X_val, X_test, feature_names, le
+

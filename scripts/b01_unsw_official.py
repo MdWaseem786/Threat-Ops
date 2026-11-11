@@ -190,3 +190,4 @@ def write_stage_b1_report(bin_acc, prec, rec, f1, fpr, macro_f1, class_names, pr
 
 if __name__ == "__main__":
     run_stage_b1()
+
