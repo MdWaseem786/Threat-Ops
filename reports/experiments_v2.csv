@@ -1,0 +1,2 @@
+stage,dataset,split,model,binary_acc,attack_recall,attack_f1,benign_fpr,multiclass_macro_f1
+B1,UNSW-NB15,official_benchmark (175k tr / 82k te),LightGBM,0.8749,0.9848,0.8966,0.2597,0.3802

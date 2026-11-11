@@ -73,3 +73,12 @@ gate:
   multiclass_f1_large_min: 0.99
   multiclass_macro_f1_min: 0.90
 
+phase_b:
+  unsw_official:
+    train_file: "data/raw/unsw/unsw_test.csv"   # 175,341 rows
+    test_file: "data/raw/unsw/unsw_train.csv"    # 82,332 rows
+    processed_train_parquet: "data/processed/unsw_official_train_cleaned.parquet"
+    processed_test_parquet: "data/processed/unsw_official_test_cleaned.parquet"
+  cic_corrected_path: "data/raw/cic_corrected"
+  stability_cv_folds: 5
+  stability_seeds: [42, 101, 202, 303, 404]

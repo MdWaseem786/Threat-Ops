@@ -1,10 +1,26 @@
 # ThreatOps Progress Tracker
 
 ## Status Overview
-- Current Phase: Completed (Stages 0 to 4)
-- Gate Status: **PASSED** (CIC-IDS2017 Gate Verified on Untouched Test Split; UNSW-NB15 Target Met)
+- Current Phase: Phase B (Detection Hardening & Evaluation Ladder)
+- Gate Status: Phase A PASSED; Phase B in progress
+- Frozen Assets: SHA-256 recorded in docs/hashes_v1.json
 
-## Done
+## Phase B Plan & Status
+- [x] B1: UNSW correct split (175,341 train / 82,332 test) vs reversed split
+  - Official split measured: Binary Acc: 87.49%, Attack Recall: 98.48%, Attack F1: 0.8966, Benign FPR: 25.97%, Multiclass Macro-F1: 0.3802.
+  - Side-by-side comparison with reversed split documented in `reports/hardening_results.md`.
+- [ ] B2: Stability on CIC (5-fold stratified CV & 5 seeds)
+- [ ] B3: Time-block split on CIC (contiguous blocks vs random split)
+- [ ] B4: Corrected labels check (data/raw/cic_corrected)
+- [ ] B5: Unseen-attack test on CIC (leave-one-class-out >=500 samples)
+- [ ] B6: Calibration, operating points (FPR at 0.1%, 0.5%, 1.0%), and base rate
+- [ ] B7: Robustness test (Gaussian noise, zeroed columns, scale shifts)
+- [ ] B8: Error analysis for weakest classes (CIC & UNSW)
+- [ ] B9: Speed and size benchmark (latency, throughput, model sizes)
+- [ ] B10: Model comparison and report cards (LGBM, RF, Extra Trees, MLP)
+- [ ] B11: Evaluation ladder summary table and ladder.png
+
+## Done (Phase A)
 - [x] **Stage 0: Environment & Raw Data Verification**
   - Confirmed all 9 required packages functional with zero extra dependencies.
   - Inspected 2,830,743 CIC-IDS2017 rows (8 files). Verified no IP/timestamp identifiers; only `Destination Port` present.

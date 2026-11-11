@@ -1,0 +1,13 @@
+{
+  "models/cic_ids2017_best_model.joblib": "f64bff8331c7347d6b576386d74ec6508f21b626bfbbeaa41fbfc90109a3d3fa",
+  "models/cic_ids2017_binary_model.joblib": "545c7e18249798d625f48f59f3cae61705f442e639cdc5824288e547db416100",
+  "models/model_card.md": "99b0fde3fbdd0940120d7b2e5bf3be7284a05b5db478266ffdb4814a68380835",
+  "scripts/01_check_data.py": "12c0b7ae6ae8a4aab49f1dedb98640e6d69e2ba418e2586b6d891ddcaf47dd9c",
+  "scripts/02_clean_data.py": "1b8cc25b3aac5f429bff71af4caea7a073b9748d7825834eb81023a282809d6f",
+  "scripts/03_split_data.py": "8570cd500ba456484d2df2827759dd9831921bd302cb865bd0106f8b58baa3ab",
+  "scripts/04_train_model.py": "c5eaa0b988cebe01a35c1f1d3fb4902b3c22800dcb576f60326d6732c1325496",
+  "scripts/05_evaluate_model.py": "d03e9a95b193976e71e3e057e0e5187f600c906ea9b1791e26799a0494e2e096",
+  "scripts/06_demo_detection.py": "e03fb7118d7e54b622993b59284a04463c1e5b2234efed46849cf51391c41bde",
+  "scripts/train_eval_unsw.py": "9b6dc4864966a7a9de1dbff132c0a6402733dbf54ce323abc5add980c868c572",
+  "src/detect.py": "c9395a1dafa7e91c73890aa29dc24ab7df29432bbed69d219f40b4494c961b36"
+}
