@@ -20,3 +20,8 @@ Current phase: DETECTION-ONLY. Prevention/blocking features will be added only a
 6. **Architecture**: Keep modules small and independent. `src/prevention/` stays empty until detection passes gate. All tunable settings live in `config.yaml`.
 7. **Clean Separation**: Keep identifier columns in a side table keyed by `row_id`; never feed identifiers as model features.
 
+## Git
+- After each stage passes, run: git add -A, then git commit -m "<short message>".
+- Messages: imperative, under 6 words (e.g. "Add prevention policy", "Fix dedupe bug").
+- Never commit .venv, data/, or *.joblib files. Never push.
+- Update docs/PROGRESS.md before committing.
