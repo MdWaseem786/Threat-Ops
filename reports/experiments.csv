@@ -1,0 +1,12 @@
+dataset,task,model,accuracy,macro_f1,weighted_f1,attack_recall,benign_fpr,params
+CIC-IDS2017,binary,DecisionTree_Baseline,0.99832,0.99703,0.99832,0.99873,0.00177,"{'max_depth': 15, 'min_samples_split': 10}"
+CIC-IDS2017,multiclass,DecisionTree_Baseline,0.99750,0.89476,0.99757,N/A,N/A,"{'max_depth': 15, 'min_samples_split': 10}"
+CIC-IDS2017,binary,RandomForest,0.99805,0.99656,0.99805,0.99532,0.00139,"{'n_estimators': 50, 'max_depth': 15, 'min_samples_split': 10}"
+CIC-IDS2017,multiclass,RandomForest,0.99791,0.94979,0.99792,N/A,N/A,"{'n_estimators': 50, 'max_depth': 15, 'min_samples_split': 10}"
+CIC-IDS2017,binary,LightGBM_ClassWeighted,0.99873,0.99775,0.99873,0.99950,0.00143,"{'n_estimators': 100, 'learning_rate': 0.1, 'num_leaves': 63, 'max_depth': 12, 'class_weight': 'balanced'}"
+CIC-IDS2017,multiclass,LightGBM_ClassWeighted,0.68705,0.22657,0.75204,N/A,N/A,"{'n_estimators': 100, 'learning_rate': 0.1, 'num_leaves': 63, 'max_depth': 12, 'class_weight': 'balanced'}"
+CIC-IDS2017,binary,LightGBM_FeatureSelected,0.99868,0.99768,0.99869,0.99947,0.00148,{'n_features': 43}
+CIC-IDS2017,multiclass,LightGBM_FeatureSelected,0.99858,0.96011,0.99864,N/A,N/A,{'n_features': 43}
+CIC-IDS2017,binary,LightGBM_Tuned,0.99878,0.99784,0.99878,0.99950,0.00137,"{'n_estimators': 150, 'learning_rate': 0.08, 'num_leaves': 95, 'max_depth': 15, 'class_weight': 'balanced'}"
+UNSW-NB15,binary,UNSW_LGBM_Binary,0.98024,0.98006,0.98026,0.97603,0.01459,{'n_estimators': 150}
+UNSW-NB15,multiclass,UNSW_LGBM_Multiclass,0.65668,0.38333,0.66681,N/A,N/A,{'n_estimators': 150}
