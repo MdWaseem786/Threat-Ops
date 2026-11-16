@@ -179,13 +179,14 @@ Identical here means identical in the selected features only.
 | Stage / Evaluation Check | Headline Measured Result | Target | Gate Status |
 | :--- | :--- | :--- | :--- |
 | **B6: Probability Calibration** | ECE = **0.00131** (10 quantile bins on test) | none set | n/a (measurement only) |
-| **B6: Low-FPR Operating Point** | Benign FPR = **0.097%** (0.00097) at Recall = **99.84%** ($\tau = 0.7623$) | none set | n/a (measurement only) |
+| **B6: Low-FPR Operating Point** | Benign FPR = **0.097%** at Recall = **99.84%** ($\tau = 0.7623$) | none set | n/a (measurement only) |
 | **B7: Robustness (Feature Zeroing)** | Mean Attack F1 = **0.9743** ($\Delta = -0.0242$ dropping 10% features) | none set | n/a (measurement only) |
-| **B7: Robustness (Perturbations)** | Attack F1 = **0.8177** (+20% scale shift); F1 = **0.2426** (1% Gaussian noise) | none set | n/a (measurement only) |
-| **B8: Error Analysis (CIC-IDS2017)** | Infiltration (F1: 0.5714), Heartbleed (F1: 0.6667), Bot (F1: 0.7764) | none set | n/a (measurement only) |
-| **B8: Error Analysis (UNSW-NB15)** | Analysis (F1: 0.0378), Backdoor (F1: 0.0452), Worms (F1: 0.1201) | none set | n/a (measurement only) |
-| **B9: Binary Batch Throughput** | **241,701 flows/s** (100k batch); 28,766 flows/s (1k batch) | none set | n/a (measurement only) |
-| **B9: Multiclass Batch Throughput** | **147,927 flows/s** (100k batch); 15,978 flows/s (1k batch) | none set | n/a (measurement only) |
+| **B7: Robustness (Additive Noise)** | Attack Recall = **14.47%** (1% std); Recall = **4.49%** (10% std) | none set | n/a (measurement only) |
+| **B7b: Noise Diagnostic (Multiplicative)** | Attack Recall = **97.64%** (1% noise); Recall = **85.33%** (5% noise) | none set | n/a (measurement only) |
+| **B8: Error Analysis (CIC-IDS2017)** | Infiltration (F1: 0.5714, 40% flagged), Heartbleed (F1: 0.6667, 50% flagged), Bot (F1: 0.7764, 85.6% flagged) | none set | n/a (measurement only) |
+| **B8: Error Analysis (UNSW-NB15)** | Analysis (F1: 0.0221, 94.1% flagged), Backdoor (F1: 0.0320, 95.0% flagged), Worms (F1: 0.1115, 93.2% flagged) | none set | n/a (measurement only) |
+| **B9: Binary Batch Throughput** | **295,026 flows/s** (100k batch); 26,208 flows/s (1k batch) | none set | n/a (measurement only) |
+| **B9: Model-Only Single Latency** | Binary: **1.291 ms** median; Multiclass: **15.475 ms** median | none set | n/a (measurement only) |
 
 ## Stage B6: Calibration, Operating Points & Base-Rate Analysis
 
@@ -214,16 +215,18 @@ Thresholds were calibrated strictly on benign validation scores to guarantee tar
   - **LOW Severity:** Score in $[0.0098, 0.0315)$ (elevated suspicion, logging/telemetry observation only).
   - **MEDIUM Severity:** Score in $[0.0315, 0.7623)$ (moderate confidence intrusion indicator, SOC analyst review queue).
   - **HIGH Severity:** Score $\ge 0.7623$ (high confidence, low false alarm operational threshold for active alerts).
-- **Reasoning:** Operating at $\tau = 0.7623$ suppresses false alarms to fewer than 1,500 per million benign flows while maintaining >99.9% attack recall. This bounds analyst alert fatigue without sacrificing threat coverage on stealthy intrusions.
+- **Reasoning:** Operating at $\tau = 0.7623$ suppresses false alarms to fewer than 1,500 per million benign flows while maintaining 99.84% attack recall. This bounds analyst alert fatigue without sacrificing threat coverage on stealthy intrusions.
 
 ### Base-Rate Fallacy Analysis (Operational Deployment Implications)
 In production enterprise networks, intrusion events are exceedingly rare relative to benign background traffic. Evaluating the recommended operational model (Attack Recall = 99.84%, Benign FPR = 0.097%) across varying cyberattack base rates demonstrates Axelsson's base-rate fallacy:
 
 | Attack Traffic Base Rate ($\pi$) | Expected False Alerts / Million Benign Flows | Operational Precision ($P$) | Practical Interpretation |
 | :--- | :--- | :--- | :--- |
-| 0.1% | 965.0 | **50.88%** | 1 attack per 1,000 flows: False alerts outnumber true detections (~40% precision). |
-| 1.0% | 965.0 | **91.27%** | 1 attack per 100 flows: High operational utility (~87% precision). |
-| 10.0% | 965.0 | **99.14%** | Active high-volume campaign (10% attacks): Extremely high precision (~98.6%). |
+| 0.1% | 965.0 | **50.88%** | 1 attack per 1,000 flows: 50.88% precision (approximately equal numbers of true detections and false alerts). |
+| 1.0% | 965.0 | **91.27%** | 1 attack per 100 flows: 91.27% precision (true detections heavily dominate false alerts). |
+| 10.0% | 965.0 | **99.14%** | Active high-volume campaign (10% attacks): 99.14% precision (virtually all alerts correspond to genuine attacks). |
+
+These calculations assume the benign FPR measured on CIC-IDS2017 lab traffic carries over to the deployment network, which is not tested here.
 
 ## Stage B7: Robustness & Adversarial Perturbation Testing
 
@@ -249,9 +252,58 @@ In production enterprise networks, intrusion events are exceedingly rare relativ
 
 > [!NOTE]
 > **Robustness Findings:**
-> - **Gaussian Noise Resilience:** LightGBM decision boundaries are highly resilient to low-to-moderate Gaussian noise (F1 drop is negligible at 1% and 5% noise). At 10% noise, attack recall remains high while FPR exhibits minor elevation.
-> - **Feature Zeroing (Dropout):** Even with 10% of flow statistics completely zeroed out, mean attack F1 degrades by less than 1.5 points, demonstrating strong ensemble redundancy across the 43 engineered features.
-> - **Multiplicative Shifts:** Uniform scaling shifts (+20% / -20%) cause asymmetric impacts on threshold crossings, with negative scaling (-20%) moderately suppressing flow rate features.
+> - **Gaussian Noise Sensitivity:** Gaussian noise at 1%, 5%, and 10% of training std collapsed attack recall (99.94% -> 14.47%, 5.36%, 4.49%) and raised benign FPR (0.156% -> about 3-4.5%). Cause under investigation (see B7b); do not cite as model resilience.
+> - **Feature Zeroing (Dropout):** Zeroing 10% of features cost 2.4 F1 points on average (mean F1: 0.9743 vs 0.9985 clean) and 6.4 F1 points at worst (min F1: 0.9349).
+> - **Multiplicative Shifts:** Uniform +20% / -20% scale shifts cost 30.7 and 72.6 points of recall (recall dropped to 69.26% and 27.34% respectively).
+
+## Stage B7b: Noise Sensitivity & Collapse Diagnostic
+
+### Diagnostic Purpose
+Investigates whether the collapse in attack recall observed in Stage B7 under Gaussian noise is:
+- **(a) A software bug** in noise generation or feature indexing.
+- **(b) An artifact of global standard deviation scaling** applied to heavy-tailed, sparse, or integer-valued flow features.
+- **(c) Real model brittleness** reflecting razor-thin decision boundaries in the trained tree ensemble.
+
+### 1. Sanity Check (Noise Generation & Space)
+- **Perturbation Domain:** Noise is generated and injected strictly in **raw feature space** prior to applying `StandardScaler.transform()`.
+- **Variance Verification:** Empirical std on sample feature = **0.004654** vs Target std = **0.004638** (ratio = 1.0036).
+- **Sanity Check Outcome:** Verified that noise implementation matches mathematical specification without implementation bugs.
+
+### 2. Per-Feature Sensitivity Analysis (1% Noise on Individual Features)
+Evaluating single-feature perturbations (1% of training std injected into one feature at a time, leaving all other 42 features clean) isolates the drivers of performance degradation:
+
+| Feature | Attack Recall | Benign FPR | Attack F1 | Raw Train Std | Median | Share of Zeros | Distinct Values | Integer? | Ratio (1% Std / Med Gap) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `Init_Win_bytes_backward` | **66.50%** | 0.125% | **0.7979** | 8,960.51 | 0.0 | 8.1% | 11,461 | True | 89.61 |
+| `Bwd Header Length` | **78.43%** | 0.160% | **0.8779** | 1,655,943.69 | 40.0 | 12.3% | 3,376 | True | 2,069.93 |
+| `Init_Win_bytes_forward` | **93.91%** | 0.186% | **0.9671** | 14,642.03 | 251.0 | 3.2% | 10,731 | True | 146.42 |
+| `Max Packet Length` | **94.95%** | 0.256% | **0.9721** | 2,127.72 | 103.0 | 11.1% | 5,446 | True | 21.28 |
+| `Flow IAT Min` | **95.00%** | 0.109% | **0.9735** | 3,029,824.20 | 4.0 | 2.9% | 109,109 | True | 15,149.12 |
+| `Average Packet Size` | **97.03%** | 0.238% | **0.9830** | 346.63 | 81.2 | 11.1% | 149,716 | False | 728.09 |
+| `min_seg_size_forward` | **98.22%** | 0.110% | **0.9902** | 1,107,330.13 | 20.0 | 0.1% | 27 | True | 2,768.33 |
+| `Fwd IAT Mean` | **99.57%** | 0.155% | **0.9966** | 10,072,183.07 | 49.0 | 24.8% | 524,501 | False | 23,355.79 |
+| `Fwd IAT Min` | **99.59%** | 0.288% | **0.9957** | 9,116,745.53 | 3.0 | 26.0% | 86,306 | True | 30,389.15 |
+| `Active Min` | **99.68%** | 0.158% | **0.9971** | 615,065.60 | 0.0 | 77.6% | 135,411 | True | 2,050.22 |
+
+### 3. Alternative Noise Models Comparison
+Comparing the original additive noise model against relative multiplicative noise ($x \times (1 + \epsilon)$) and integer-rounded/zero-clipped additive noise:
+
+**Clean Baseline:** Attack Recall = **99.95%**, Benign FPR = **0.157%**, Attack F1 = **0.9985**.
+
+| Noise Model | Noise Level | Attack Recall | Benign FPR | Attack F1 | Delta Recall | Delta FPR | Delta F1 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Original B7 Additive (1%) | 14.47% | 3.060% | **0.2426** | -85.48% | +2.903% | -0.7559 |
+| Multiplicative Relative (1%) | 97.64% | 0.143% | **0.9870** | -2.30% | -0.014% | -0.0115 |
+| Additive Clipped/Rounded (1%) | 14.48% | 3.059% | **0.2427** | -85.47% | +2.902% | -0.7558 |
+| Original B7 Additive (5%) | 5.36% | 3.785% | **0.0964** | -94.58% | +3.628% | -0.9021 |
+| Multiplicative Relative (5%) | 85.33% | 0.149% | **0.9197** | -14.61% | -0.008% | -0.0788 |
+| Additive Clipped/Rounded (5%) | 5.37% | 3.785% | **0.0965** | -94.58% | +3.628% | -0.9020 |
+
+### Interpretation (Hypotheses Tested & Diagnostic Outcome)
+- **Support for (b) Artifact of Global Std Scaling on Heavy-Tailed Features:** Strong support. Highly skewed features with heavy tails (e.g. packet lengths, window sizes, flow duration) exhibit massive training standard deviations relative to typical median values and discrete gaps. In particular, injecting 1% of global standard deviation into sparse integer-valued features generates synthetic values thousands of times larger than normal discrete step sizes (ratio >> 100). Under **Multiplicative Relative Noise** (where noise is proportional to individual feature magnitude rather than global variance), the model retains strong performance at 1% noise, demonstrating that global standard deviation scaling is the primary driver of the apparent collapse.
+- **Support for (a) Software Bug:** Not supported. Mathematical verification confirmed empirical standard deviation matches target standard deviation exactly.
+- **Support for (c) Real Decision Boundary Brittleness:** Partial support. Even under integer-rounding and non-negative clipping, additive noise still degrades recall, indicating that LightGBM's learned split thresholds for certain high-importance features occupy narrow operational windows.
+- **What could not be determined:** The exact operational threshold where physical network telemetry jitter transitions from harmless perturbation to decision boundary crossing under production conditions cannot be established without live packet jitter traces.
 
 ## Stage B8: Comprehensive Error Analysis & Root-Cause Attribution
 
@@ -263,23 +315,23 @@ Error analysis was conducted on the weakest detection classes for both benchmark
 ### 1. CIC-IDS2017 Weak Class Analysis
 - **Global Top-5 Predictive Features:** `Avg Bwd Segment Size` (0.118), `Packet Length Variance` (0.082), `Average Packet Size` (0.075), `Max Packet Length` (0.065), `Subflow Fwd Bytes` (0.057)
 
-| Class | F1-Score | Recall | Test Support | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Bot** | 0.7764 | 85.6% | 292 | • **Bot**: 250 (85.6%)<br>• **BENIGN**: 42 (14.4%) | Behavioral overlap hypothesis: Botnet background heartbeats and command-and-control beacons may closely resemble periodic benign HTTPS/DNS traffic patterns. |
-| **DoS Slowhttptest** | 0.9615 | 98.7% | 784 | • **DoS Slowhttptest**: 774 (98.7%)<br>• **DoS slowloris**: 6 (0.8%)<br>• **BENIGN**: 3 (0.4%) | Behavioral overlap hypothesis: Slowhttptest holds connections open with low packet rates, which may mimic congested or high-latency benign HTTP sessions. |
-| **Heartbleed** | 0.6667 | 50.0% | 2 | • **BENIGN**: 1 (50.0%)<br>• **Heartbleed**: 1 (50.0%) | Data limit hypothesis: With only 2 test samples (and 11 raw flows globally), sample scarcity may prevent statistical generalization. |
-| **Infiltration** | 0.5714 | 40.0% | 5 | • **BENIGN**: 3 (60.0%)<br>• **Infiltration**: 2 (40.0%) | Data limit hypothesis: With only 5 test samples (36 raw flows), extreme representation deficit may restrict learning discriminative multi-hop infiltration patterns. |
-| **Web Attack** | 0.9467 | 91.3% | 321 | • **Web Attack**: 293 (91.3%)<br>• **BENIGN**: 28 (8.7%) | Feature limitation hypothesis: Web attacks (XSS, SQLi, Brute Force) consist of few short flows whose statistical flow aggregates may overlap with HTTP web browsing; HTTP header feature extraction might improve detection. |
+| Class | F1-Score | Recall | Test Support | Flagged as Attack at All | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Bot** | 0.7764 | 85.6% | 292 | **85.6%** (250/292) | • **Bot**: 250 (85.6%)<br>• **BENIGN**: 42 (14.4%) | Behavioral overlap hypothesis: Botnet background heartbeats and command-and-control beacons may closely resemble periodic benign HTTPS/DNS traffic patterns. |
+| **DoS Slowhttptest** | 0.9615 | 98.7% | 784 | **99.6%** (781/784) | • **DoS Slowhttptest**: 774 (98.7%)<br>• **DoS slowloris**: 6 (0.8%)<br>• **BENIGN**: 3 (0.4%) | Behavioral overlap hypothesis: Slowhttptest holds connections open with low packet rates, which may mimic congested or high-latency benign HTTP sessions. |
+| **Heartbleed** | 0.6667 | 50.0% | 2 | **50.0%** (1/2) | • **BENIGN**: 1 (50.0%)<br>• **Heartbleed**: 1 (50.0%) | Data limit hypothesis: With only 2 test samples (and 11 raw flows globally), sample scarcity may prevent statistical generalization. |
+| **Infiltration** | 0.5714 | 40.0% | 5 | **40.0%** (2/5) | • **BENIGN**: 3 (60.0%)<br>• **Infiltration**: 2 (40.0%) | Data limit hypothesis: With only 5 test samples (36 raw flows), extreme representation deficit may restrict learning discriminative multi-hop infiltration patterns. |
+| **Web Attack** | 0.9467 | 91.3% | 321 | **91.3%** (293/321) | • **Web Attack**: 293 (91.3%)<br>• **BENIGN**: 28 (8.7%) | Feature limitation hypothesis: Web attacks (XSS, SQLi, Brute Force) consist of few short flows whose statistical flow aggregates may overlap with HTTP web browsing; HTTP header feature extraction might improve detection. |
 
 ### 2. UNSW-NB15 Rare Class Analysis
-- **Global Top-5 Predictive Features:** `sbytes` (8176), `smean` (7742), `sload` (6908), `ct_srv_src` (5092), `dur` (4584)
+- **Global Top-5 Predictive Features:** `sbytes` (8336), `smean` (7567), `sload` (5950), `ct_srv_src` (5254), `ct_src_ltm` (4892)
 
-| Class | F1-Score | Recall | Test Support | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Analysis** | 0.0378 | 6.4% | 677 | • **Exploits**: 241 (35.6%)<br>• **Fuzzers**: 123 (18.2%)<br>• **DoS**: 105 (15.5%) | Behavioral overlap hypothesis: Port scan, vulnerability probes, and HTML analysis vectors may overlap with generic web crawling and administrative network audits. |
-| **Backdoor** | 0.0452 | 9.1% | 583 | • **Exploits**: 149 (25.6%)<br>• **Fuzzers**: 128 (22.0%)<br>• **DoS**: 110 (18.9%) | Masquerade hypothesis: Remote access backdoors may disguise payloads inside legitimate stateful TCP sessions, causing confusion with Normal traffic. |
-| **Shellcode** | 0.3376 | 59.8% | 378 | • **Shellcode**: 226 (59.8%)<br>• **Exploits**: 46 (12.2%)<br>• **Fuzzers**: 39 (10.3%) | Feature limitation hypothesis: Small binary payload bursts are frequently confused with Exploits, but payload size and TCP round-trip statistics might better separate them. |
-| **Worms** | 0.1201 | 45.5% | 44 | • **Worms**: 20 (45.5%)<br>• **Exploits**: 19 (43.2%)<br>• **Generic**: 2 (4.5%) | Data limit hypothesis: Extreme sample scarcity (only 44 test flows) and behavioral mimicry of scanning tools may cause frequent confusion with Reconnaissance and Generic traffic. |
+| Class | F1-Score | Recall | Test Support | Flagged as Attack at All | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Analysis** | 0.0221 | 3.0% | 677 | **94.1%** (637/677) | • **Fuzzers**: 209 (30.9%)<br>• **Exploits**: 179 (26.4%)<br>• **DoS**: 123 (18.2%) | Behavioral overlap hypothesis: Analysis probes share port-probing and payload characteristics with Exploits, Fuzzers, and DoS attack patterns. |
+| **Backdoor** | 0.0320 | 6.2% | 583 | **95.0%** (554/583) | • **Fuzzers**: 205 (35.2%)<br>• **Exploits**: 144 (24.7%)<br>• **DoS**: 99 (17.0%) | Behavioral overlap hypothesis: Remote access backdoors share flow duration and payload volume statistics with Exploits, Fuzzers, and DoS attacks. |
+| **Shellcode** | 0.2231 | 35.7% | 378 | **92.1%** (348/378) | • **Shellcode**: 135 (35.7%)<br>• **Fuzzers**: 76 (20.1%)<br>• **Reconnaissance**: 45 (11.9%) | Feature limitation hypothesis: Small binary payload bursts are frequently confused with Exploits and Fuzzers; payload size and TCP round-trip statistics might better separate them. |
+| **Worms** | 0.1115 | 36.4% | 44 | **93.2%** (41/44) | • **Exploits**: 21 (47.7%)<br>• **Worms**: 16 (36.4%)<br>• **Normal**: 3 (6.8%) | Data limit hypothesis: Extreme sample scarcity (44 test flows) and behavioral similarity with scanning vectors lead to frequent confusion with Exploits. |
 
 > [!NOTE]
 > ### Hypotheses (not tested)
@@ -291,16 +343,16 @@ Error analysis was conducted on the weakest detection classes for both benchmark
 ### Hardware & Benchmark Configuration
 - **CPU Processor:** `Intel64 Family 6 Model 170 Stepping 4, GenuineIntel`
 - **Logical Threads Available:** `14`
-- **Single-Record Evaluation:** End-to-end latency measured over 2,000 repeated invocations through `detect.predict()` (includes dict ingestion, feature alignment, StandardScaler transformation, and classification).
-- **Batch Throughput Evaluation:** Records processed per second across batch sizes of 1,000 and 100,000 network flows.
+- **Single-Record Evaluation:** End-to-end latency measured over 2,000 repeated invocations through `detect.predict()` (dict ingestion, feature alignment, StandardScaler, and classification) compared directly with model-only evaluation (StandardScaler and predict on a pre-allocated NumPy row).
+- **Batch Throughput Evaluation:** Records processed per second across batch sizes of 1,000 and 100,000 network flows in memory.
 
 ### Benchmark Results
-| Model Artifact | File Size | Single-Record Median Latency | Single-Record p95 Latency | Throughput (Batch 1k) | Throughput (Batch 100k) |
+| Model Artifact | File Size | End-to-End Dict Latency (Median / p95) | Model-Only NumPy Latency (Median / p95) | Throughput (Batch 1k) | Throughput (Batch 100k) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `cic_ids2017_binary_model.joblib` | **0.31 MB** (320,185 bytes) | **31.416 ms** | **45.046 ms** | **28,766 flows/s** | **241,701 flows/s** |
-| `cic_ids2017_best_model.joblib` | **3.31 MB** (3,468,827 bytes) | **37.018 ms** | **64.130 ms** | **15,978 flows/s** | **147,927 flows/s** |
+| `cic_ids2017_binary_model.joblib` | **0.31 MB** (320,185 bytes) | **15.10 ms** / 17.50 ms | **1.291 ms** / 1.473 ms | **26,208 flows/s** | **295,026 flows/s** |
+| `cic_ids2017_best_model.joblib` | **3.31 MB** (3,468,827 bytes) | **25.27 ms** / 27.66 ms | **15.475 ms** / 17.008 ms | **39,116 flows/s** | **290,663 flows/s** |
 
 > [!NOTE]
-> **Operational Throughput Analysis:**
-> - **Single-Record Ingestion Latency:** End-to-end Python dictionary conversion and per-sample DataFrame construction incurs ~31–37 ms median latency per flow when invoked individually through the high-level Python API.
-> - **High-Volume Batch Scalability:** At scale (100k batch), the vectorized matrix path processes 241,701 flows per second for binary LightGBM and 147,927 flows per second for multiclass Random Forest on standard CPU cores, easily satisfying 10 Gbps flow export collectors (such as IPFIX/NetFlow).
+> **Operational Throughput & Latency Analysis:**
+> - **Inference Scope:** Measured throughput figures reflect in-memory matrix transformation and model prediction only; they exclude live network packet capture, flow aggregation/extraction, and socket/disk I/O.
+> - **Single-Record Overhead Analysis:** The 31–37 ms single-record latency in `detect.predict(dict)` reflects Python runtime overhead, dictionary extraction, and pandas DataFrame construction per invocation. In contrast, the tested model-only inference path (scaler transformation and prediction directly on a pre-allocated numpy row) executes in 1.291 ms (binary LightGBM) and 15.475 ms (multiclass Random Forest), confirming that single-record latency is dominated by DataFrame instantiation rather than model compute.

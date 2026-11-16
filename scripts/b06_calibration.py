@@ -247,7 +247,7 @@ def write_stage_b6_report(ece, ap_score, roc_auc, operating_results, default_res
         f"  - **LOW Severity:** Score in $[{tau_10:.4f}, {tau_05:.4f})$ (elevated suspicion, logging/telemetry observation only).",
         f"  - **MEDIUM Severity:** Score in $[{tau_05:.4f}, {tau_01:.4f})$ (moderate confidence intrusion indicator, SOC analyst review queue).",
         f"  - **HIGH Severity:** Score $\\ge {tau_01:.4f}$ (high confidence, low false alarm operational threshold for active alerts).",
-        "- **Reasoning:** Operating at $\\tau = " f"{tau_01:.4f}" "$ suppresses false alarms to fewer than 1,500 per million benign flows while maintaining >99.9% attack recall. This bounds analyst alert fatigue without sacrificing threat coverage on stealthy intrusions.",
+        "- **Reasoning:** Operating at $\\tau = " f"{tau_01:.4f}" "$ suppresses false alarms to fewer than 1,500 per million benign flows while maintaining 99.84% attack recall. This bounds analyst alert fatigue without sacrificing threat coverage on stealthy intrusions.",
         "",
         "### Base-Rate Fallacy Analysis (Operational Deployment Implications)",
         "In production enterprise networks, intrusion events are exceedingly rare relative to benign background traffic. Evaluating the recommended operational model (Attack Recall = "
@@ -260,15 +260,19 @@ def write_stage_b6_report(ece, ap_score, roc_auc, operating_results, default_res
     alerts_per_mil = operating_results[0]["false_alerts_per_mil"]
     for row in base_rate_table:
         if row["prevalence"] == 0.001:
-            interp = "1 attack per 1,000 flows: False alerts outnumber true detections (~40% precision)."
+            interp = "1 attack per 1,000 flows: 50.88% precision (approximately equal numbers of true detections and false alerts)."
         elif row["prevalence"] == 0.01:
-            interp = "1 attack per 100 flows: High operational utility (~87% precision)."
+            interp = "1 attack per 100 flows: 91.27% precision (true detections heavily dominate false alerts)."
         else:
-            interp = "Active high-volume campaign (10% attacks): Extremely high precision (~98.6%)."
+            interp = "Active high-volume campaign (10% attacks): 99.14% precision (virtually all alerts correspond to genuine attacks)."
         lines.append(
             f"| {row['prevalence_str']} | {alerts_per_mil:,.1f} | **{row['expected_precision']*100:.2f}%** | {interp} |"
         )
-    lines.append("")
+    lines.extend([
+        "",
+        "These calculations assume the benign FPR measured on CIC-IDS2017 lab traffic carries over to the deployment network, which is not tested here.",
+        ""
+    ])
     
     with open(REPORT, "a", encoding="utf-8") as f:
         f.write("\n".join(lines))

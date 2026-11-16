@@ -1,7 +1,12 @@
 import pytest
 import numpy as np
 from src.hardening.calibration import find_threshold_for_fpr, compute_ece
-from src.hardening.robustness import zero_out_columns, add_gaussian_noise
+from src.hardening.robustness import (
+    zero_out_columns,
+    add_gaussian_noise,
+    add_multiplicative_noise,
+    add_clipped_integer_noise,
+)
 from src.hardening.reporting import remove_report_section, remove_experiment_rows
 
 def test_threshold_from_validation_fpr_bounded():
@@ -83,4 +88,51 @@ def test_report_writer_is_idempotent(tmp_path):
     remove_report_section(str(report_file), "## Stage B6")
     content_after_2 = report_file.read_text(encoding="utf-8")
     assert content_after_1 == content_after_2
+
+def test_multiplicative_noise_preserves_zeros():
+    X = np.array([
+        [0.0, 10.0, 0.0],
+        [0.0, 50.0, 100.0],
+        [0.0, 0.0, 200.0]
+    ])
+    X_noisy = add_multiplicative_noise(X, std=0.05, seed=42)
+    # Zeros must remain strictly zero
+    assert np.all(X_noisy[X == 0.0] == 0.0)
+    # Non-zeros must be perturbed
+    assert not np.all(X_noisy[X != 0.0] == X[X != 0.0])
+
+def test_clipped_integer_noise_clips_and_rounds():
+    # 5 rows, 4 columns:
+    # col 0: non-negative and integer
+    # col 1: non-negative only (continuous)
+    # col 2: integer only (can be negative)
+    # col 3: unconstrained
+    X = np.array([
+        [0.0, 0.1, 5.0, 1.25],
+        [1.0, 0.5, -2.0, -0.75],
+        [2.0, 0.0, 0.0, 0.5],
+        [10.0, 2.5, 8.0, 3.14]
+    ])
+    scale_vec = np.array([5.0, 5.0, 5.0, 5.0])
+    int_mask = np.array([True, False, True, False])
+    non_neg_mask = np.array([True, True, False, False])
+
+    # Add large noise to provoke negative values and fractional values
+    X_noisy = add_clipped_integer_noise(
+        X, scale_vec, fraction=1.0,
+        integer_col_mask=int_mask,
+        non_negative_col_mask=non_neg_mask,
+        seed=42
+    )
+
+    # Col 0: non-negative AND integer
+    assert np.all(X_noisy[:, 0] >= 0.0)
+    assert np.all(X_noisy[:, 0] == np.round(X_noisy[:, 0]))
+
+    # Col 1: non-negative only
+    assert np.all(X_noisy[:, 1] >= 0.0)
+
+    # Col 2: integer only
+    assert np.all(X_noisy[:, 2] == np.round(X_noisy[:, 2]))
+
 

@@ -202,9 +202,9 @@ def write_stage_b7_report(n_benign, n_attack, results):
         "",
         "> [!NOTE]",
         "> **Robustness Findings:**",
-        "> - **Gaussian Noise Resilience:** LightGBM decision boundaries are highly resilient to low-to-moderate Gaussian noise (F1 drop is negligible at 1% and 5% noise). At 10% noise, attack recall remains high while FPR exhibits minor elevation.",
-        "> - **Feature Zeroing (Dropout):** Even with 10% of flow statistics completely zeroed out, mean attack F1 degrades by less than 1.5 points, demonstrating strong ensemble redundancy across the 43 engineered features.",
-        "> - **Multiplicative Shifts:** Uniform scaling shifts (+20% / -20%) cause asymmetric impacts on threshold crossings, with negative scaling (-20%) moderately suppressing flow rate features.",
+        "> - **Gaussian Noise Sensitivity:** Gaussian noise at 1%, 5%, and 10% of training std collapsed attack recall (99.94% -> 14.47%, 5.36%, 4.49%) and raised benign FPR (0.156% -> about 3-4.5%). Cause under investigation (see B7b); do not cite as model resilience.",
+        "> - **Feature Zeroing (Dropout):** Zeroing 10% of features cost 2.4 F1 points on average (mean F1: 0.9743 vs 0.9985 clean) and 6.4 F1 points at worst (min F1: 0.9349).",
+        "> - **Multiplicative Shifts:** Uniform +20% / -20% scale shifts cost 30.7 and 72.6 points of recall (recall dropped to 69.26% and 27.34% respectively).",
         ""
     ])
     

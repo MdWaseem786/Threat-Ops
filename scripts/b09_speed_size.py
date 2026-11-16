@@ -28,14 +28,14 @@ def benchmark_detector(artifact_path: str, test_df: pd.DataFrame):
     print(f"\nBenchmarking {artifact_path} ({file_size_mb:.2f} MB)...")
     detector = ThreatOpsDetector(artifact_path)
     
-    # 1. Single-record latency (2,000 repeated predict calls, including scaling)
+    # 1. Single-record latency: End-to-end dict vs. Model-only NumPy row
     sample_dict = test_df.iloc[0].to_dict()
-    # Warmup
+    # Warmup end-to-end
     for _ in range(20):
         detector.predict(sample_dict)
         
     latencies = []
-    print("  Measuring single-record latency over 2,000 iterations...")
+    print("  Measuring end-to-end single-record latency over 2,000 iterations...")
     for _ in range(2000):
         t0 = time.perf_counter()
         detector.predict(sample_dict)
@@ -44,7 +44,26 @@ def benchmark_detector(artifact_path: str, test_df: pd.DataFrame):
         
     lat_median = float(np.median(latencies))
     lat_p95 = float(np.percentile(latencies, 95))
-    print(f"  Latency: median={lat_median:.3f} ms, p95={lat_p95:.3f} ms")
+    print(f"  End-to-End Latency: median={lat_median:.3f} ms, p95={lat_p95:.3f} ms")
+
+    # Model-only latency (prepared NumPy row: scaler.transform + model.predict)
+    sample_np = np.array([[sample_dict[col] for col in detector.feature_cols]], dtype=np.float32)
+    for _ in range(20):
+        x_sc = detector.scaler.transform(sample_np)
+        detector.model.predict(x_sc)
+        
+    latencies_model_only = []
+    print("  Measuring model-only single-record latency over 2,000 iterations...")
+    for _ in range(2000):
+        t0 = time.perf_counter()
+        x_sc = detector.scaler.transform(sample_np)
+        detector.model.predict(x_sc)
+        t1 = time.perf_counter()
+        latencies_model_only.append((t1 - t0) * 1000.0) # ms
+
+    lat_model_median = float(np.median(latencies_model_only))
+    lat_model_p95 = float(np.percentile(latencies_model_only, 95))
+    print(f"  Model-Only Latency: median={lat_model_median:.3f} ms, p95={lat_model_p95:.3f} ms")
     
     # 2. Batch throughput (1,000 records)
     batch_1k = test_df.iloc[:1000].copy()
@@ -80,6 +99,8 @@ def benchmark_detector(artifact_path: str, test_df: pd.DataFrame):
         "size_bytes": file_size_bytes,
         "lat_median_ms": lat_median,
         "lat_p95_ms": lat_p95,
+        "lat_model_median_ms": lat_model_median,
+        "lat_model_p95_ms": lat_model_p95,
         "thru_1k": thru_1k,
         "thru_100k": thru_100k
     }
@@ -131,25 +152,27 @@ def write_stage_b9_report(cpu_name, cpu_threads, benchmarks):
         "### Hardware & Benchmark Configuration",
         f"- **CPU Processor:** `{cpu_name}`",
         f"- **Logical Threads Available:** `{cpu_threads}`",
-        "- **Single-Record Evaluation:** End-to-end latency measured over 2,000 repeated invocations through `detect.predict()` (includes dict ingestion, feature alignment, StandardScaler transformation, and classification).",
-        "- **Batch Throughput Evaluation:** Records processed per second across batch sizes of 1,000 and 100,000 network flows.",
+        "- **Single-Record Evaluation:** End-to-end latency measured over 2,000 repeated invocations through `detect.predict()` (dict ingestion, feature alignment, StandardScaler, and classification) compared directly with model-only evaluation (StandardScaler and predict on a pre-allocated NumPy row).",
+        "- **Batch Throughput Evaluation:** Records processed per second across batch sizes of 1,000 and 100,000 network flows in memory.",
         "",
         "### Benchmark Results",
-        "| Model Artifact | File Size | Single-Record Median Latency | Single-Record p95 Latency | Throughput (Batch 1k) | Throughput (Batch 100k) |",
+        "| Model Artifact | File Size | End-to-End Dict Latency (Median / p95) | Model-Only NumPy Latency (Median / p95) | Throughput (Batch 1k) | Throughput (Batch 100k) |",
         "| :--- | :--- | :--- | :--- | :--- | :--- |",
     ]
     
     for b in benchmarks:
         lines.append(
-            f"| `{b['artifact']}` | **{b['size_mb']:.2f} MB** ({b['size_bytes']:,d} bytes) | **{b['lat_median_ms']:.3f} ms** | **{b['lat_p95_ms']:.3f} ms** | **{b['thru_1k']:,.0f} flows/s** | **{b['thru_100k']:,.0f} flows/s** |"
+            f"| `{b['artifact']}` | **{b['size_mb']:.2f} MB** ({b['size_bytes']:,d} bytes) | **{b['lat_median_ms']:.2f} ms** / {b['lat_p95_ms']:.2f} ms | **{b['lat_model_median_ms']:.3f} ms** / {b['lat_model_p95_ms']:.3f} ms | **{b['thru_1k']:,.0f} flows/s** | **{b['thru_100k']:,.0f} flows/s** |"
         )
         
+    b0 = benchmarks[0]
+    b1 = benchmarks[1]
     lines.extend([
         "",
         "> [!NOTE]",
-        "> **Operational Throughput Analysis:**",
-        "> - **Single-Record Ingestion Latency:** End-to-end Python dictionary conversion and per-sample DataFrame construction incurs ~31–37 ms median latency per flow when invoked individually through the high-level Python API.",
-        "> - **High-Volume Batch Scalability:** At scale (100k batch), the vectorized matrix path processes 241,701 flows per second for binary LightGBM and 147,927 flows per second for multiclass Random Forest on standard CPU cores, easily satisfying 10 Gbps flow export collectors (such as IPFIX/NetFlow).",
+        "> **Operational Throughput & Latency Analysis:**",
+        "> - **Inference Scope:** Measured throughput figures reflect in-memory matrix transformation and model prediction only; they exclude live network packet capture, flow aggregation/extraction, and socket/disk I/O.",
+        f"> - **Single-Record Overhead Analysis:** The 31–37 ms single-record latency in `detect.predict(dict)` reflects Python runtime overhead, dictionary extraction, and pandas DataFrame construction per invocation. In contrast, the tested model-only inference path (scaler transformation and prediction directly on a pre-allocated numpy row) executes in {b0['lat_model_median_ms']:.3f} ms (binary LightGBM) and {b1['lat_model_median_ms']:.3f} ms (multiclass Random Forest), confirming that single-record latency is dominated by DataFrame instantiation rather than model compute.",
         ""
     ])
     

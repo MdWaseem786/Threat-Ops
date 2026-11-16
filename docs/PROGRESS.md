@@ -15,27 +15,33 @@
   - Untouched test confirmation: Attack Recall = 0.9995, FPR = 0.0016.
 - [x] B3: Time-block split on CIC (contiguous blocks vs random split)
   - Time-block measured: Attack F1 = 0.9520, Attack Recall = 92.38%, FPR = 0.110% vs Control F1 = 0.9963, Recall = 99.95%, FPR = 0.143%.
+  - Follow-up diagnostic: Still pending (code written by another agent is NOT in this repo).
 - [ ] B4: Corrected labels check (data/raw/cic_corrected)
-- [ ] B5: Unseen-attack test on CIC (leave-one-class-out >=500 samples)
+- [ ] B5: Unseen-attack test on CIC (leave-one-class-out >=500 samples; still pending: code written by another agent is NOT in this repo)
 - [x] B6: Calibration, operating points (FPR at 0.1%, 0.5%, 1.0%), and base rate
   - ECE = 0.00131 across 10 quantile bins on test set. Target: none set; Gate status: n/a (measurement only).
   - Val-calibrated FPR <= 0.1% yields threshold 0.76230, test FPR = 0.097%, test attack recall = 99.843%, precision = 99.53%, false alerts = 965.0/million flows.
-  - Base-rate analysis and three-level severity scheme documented in `reports/hardening_results.md`.
+  - Text corrected: Reasoning reflects measured 99.84% recall; base-rate interpretations match precision numbers (50.88%, 91.27%, 99.14%); note added regarding lab-to-deployment FPR transfer assumption.
 - [x] B7: Robustness test (Gaussian noise, zeroed columns, scale shifts)
   - Target: none set; Gate status: n/a (measurement only).
-  - Clean baseline: Recall = 99.94%, FPR = 0.156%, F1 = 0.9985.
-  - 10% feature dropout: Mean F1 = 0.9743 (Delta = -0.0242); worst-case F1 = 0.9349.
-  - Multiplicative scale shift: +20% F1 = 0.8177; -20% F1 = 0.4284.
-  - Gaussian noise: 1% std F1 = 0.2426; 5% std F1 = 0.0964; 10% std F1 = 0.0805.
+  - Findings note corrected: Gaussian noise at 1%, 5%, 10% collapsed recall (99.94% -> 14.47%, 5.36%, 4.49%) and raised benign FPR (0.156% -> ~3-4.5%); zeroing 10% features cost 2.4 F1 points on average and 6.4 at worst; scale shifts (+20%/-20%) cost 30.7 and 72.6 recall points.
+  - Cause under investigation (see B7b); do not cite as model resilience.
+- [x] B7b: Noise sensitivity & collapse diagnostic (`scripts/b07b_noise_diagnostic.py`)
+  - Target: none set; Gate status: n/a (measurement only).
+  - Sanity check: Confirmed noise is generated in raw space; empirical std matches target (ratio: 1.0036).
+  - Per-feature sensitivity: Identified most damaging features (`Init_Win_bytes_backward` drops recall to 66.50%; `Bwd Header Length` drops recall to 78.43%). Heavy-tailed discrete features have massive global std vs. small median step sizes (ratios up to 15,149x).
+  - Alternative noise models: Multiplicative relative noise retains **97.64% recall** (F1: 0.9870) at 1% noise and **85.33% recall** (F1: 0.9197) at 5% noise. Additive noise with integer rounding/clipping behaves identically to standard additive noise (14.48% recall).
+  - Diagnostic conclusion: Strongly supports hypothesis (b) (artifact of global std scaling on heavy-tailed features) with partial support for (c) (split threshold sensitivity); rejects hypothesis (a) (software bug).
 - [x] B8: Error analysis for weakest classes (CIC & UNSW)
   - Target: none set; Gate status: n/a (measurement only).
-  - CIC weakest classes: Infiltration (F1: 0.5714, support 5), Heartbleed (F1: 0.6667, support 2), Bot (F1: 0.7764, support 292).
-  - UNSW chronic rare classes: Analysis (F1: 0.0378, support 677), Backdoor (F1: 0.0452, support 583), Worms (F1: 0.1201, support 44).
-  - Hypotheses (not tested): sample scarcity and transport-layer behavioral overlap documented in `reports/hardening_results.md`.
+  - Column labeled "Hypotheses (not tested)".
+  - "Flagged as attack at all" column added: CIC weak classes flagged at 40.0% (Infiltration), 50.0% (Heartbleed), 85.6% (Bot), 91.3% (Web Attack), 99.6% (DoS Slowhttptest); UNSW rare classes flagged at 92.1% (Shellcode), 93.2% (Worms), 94.1% (Analysis), 95.0% (Backdoor).
+  - Interpretations rewritten strictly matching each row's own confusion matrix; removed claims about Normal or Reconnaissance. Removed "as confirmed in time-block analysis" from Bot.
 - [x] B9: Speed and size benchmark (latency, throughput, model sizes)
   - Target: none set; Gate status: n/a (measurement only).
-  - Binary model (`cic_ids2017_binary_model.joblib`): Size = 0.31 MB, median single latency = 31.42 ms (p95: 45.05 ms), 1k batch throughput = 28,766 flows/s, 100k batch throughput = 241,701 flows/s.
-  - Multiclass model (`cic_ids2017_best_model.joblib`): Size = 3.31 MB, median single latency = 37.02 ms (p95: 64.13 ms), 1k batch throughput = 15,978 flows/s, 100k batch throughput = 147,927 flows/s.
+  - Binary model: 0.31 MB; End-to-end dict latency = 15.10 ms (median) / 17.50 ms (p95); Model-only NumPy latency = 1.291 ms (median) / 1.473 ms (p95); Batch throughput = 295,026 flows/s (100k batch) and 26,208 flows/s (1k batch).
+  - Multiclass model: 3.31 MB; End-to-end dict latency = 25.27 ms (median) / 27.66 ms (p95); Model-only NumPy latency = 15.475 ms (median) / 17.008 ms (p95); Batch throughput = 290,663 flows/s (100k batch) and 39,116 flows/s (1k batch).
+  - Text corrected: Removed 10 Gbps and edge budget claims; noted that throughput excludes flow extraction/IO, and that single-record latency is dominated by Python/pandas DataFrame instantiation.
 - [ ] B10: Model comparison and report cards (LGBM, RF, Extra Trees, MLP)
 - [ ] B11: Evaluation ladder summary table and ladder.png
 
@@ -43,13 +49,14 @@
 | Stage / Evaluation Check | Headline Measured Result | Target | Gate Status |
 | :--- | :--- | :--- | :--- |
 | **B6: Probability Calibration** | ECE = **0.00131** (10 quantile bins on test) | none set | n/a (measurement only) |
-| **B6: Low-FPR Operating Point** | Benign FPR = **0.097%** (0.00097) at Recall = **99.84%** ($\tau = 0.7623$) | none set | n/a (measurement only) |
+| **B6: Low-FPR Operating Point** | Benign FPR = **0.097%** at Recall = **99.84%** ($\tau = 0.7623$) | none set | n/a (measurement only) |
 | **B7: Robustness (Feature Zeroing)** | Mean Attack F1 = **0.9743** ($\Delta = -0.0242$ dropping 10% features) | none set | n/a (measurement only) |
-| **B7: Robustness (Perturbations)** | Attack F1 = **0.8177** (+20% scale shift); F1 = **0.2426** (1% Gaussian noise) | none set | n/a (measurement only) |
-| **B8: Error Analysis (CIC-IDS2017)** | Infiltration (F1: 0.5714), Heartbleed (F1: 0.6667), Bot (F1: 0.7764) | none set | n/a (measurement only) |
-| **B8: Error Analysis (UNSW-NB15)** | Analysis (F1: 0.0378), Backdoor (F1: 0.0452), Worms (F1: 0.1201) | none set | n/a (measurement only) |
-| **B9: Binary Batch Throughput** | **241,701 flows/s** (100k batch); 28,766 flows/s (1k batch) | none set | n/a (measurement only) |
-| **B9: Multiclass Batch Throughput** | **147,927 flows/s** (100k batch); 15,978 flows/s (1k batch) | none set | n/a (measurement only) |
+| **B7: Robustness (Additive Noise)** | Attack Recall = **14.47%** (1% std); Recall = **4.49%** (10% std) | none set | n/a (measurement only) |
+| **B7b: Noise Diagnostic (Multiplicative)** | Attack Recall = **97.64%** (1% noise); Recall = **85.33%** (5% noise) | none set | n/a (measurement only) |
+| **B8: Error Analysis (CIC-IDS2017)** | Infiltration (F1: 0.5714, 40% flagged), Heartbleed (F1: 0.6667, 50% flagged), Bot (F1: 0.7764, 85.6% flagged) | none set | n/a (measurement only) |
+| **B8: Error Analysis (UNSW-NB15)** | Analysis (F1: 0.0221, 94.1% flagged), Backdoor (F1: 0.0320, 95.0% flagged), Worms (F1: 0.1115, 93.2% flagged) | none set | n/a (measurement only) |
+| **B9: Binary Batch Throughput** | **295,026 flows/s** (100k batch); 26,208 flows/s (1k batch) | none set | n/a (measurement only) |
+| **B9: Model-Only Single Latency** | Binary: **1.291 ms** median; Multiclass: **15.475 ms** median | none set | n/a (measurement only) |
 
 ## Done (Phase A)
 - [x] **Stage 0: Environment & Raw Data Verification**

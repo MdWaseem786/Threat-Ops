@@ -93,9 +93,13 @@ def run_stage_b8():
     print(f"Target classes selected for CIC-IDS2017: {sorted(target_cic_names)}")
     
     cic_analysis_results = []
+    benign_idx = classes_cic.index("BENIGN")
     for cname in sorted(target_cic_names):
         idx = classes_cic.index(cname)
         top3, sup = get_confusion_top3(y_test_cic, preds_cic, idx, classes_cic)
+        class_preds = preds_cic[y_test_cic == idx]
+        flagged_cnt = int(np.sum(class_preds != benign_idx))
+        flagged_pct = float(flagged_cnt / len(class_preds))
         
         # Interpretation synthesis
         if cname == "Heartbleed":
@@ -121,11 +125,13 @@ def run_stage_b8():
             "recall": rec_c[idx],
             "precision": prec_c[idx],
             "support": sup_c[idx],
+            "flagged_attack_cnt": flagged_cnt,
+            "flagged_attack_pct": flagged_pct,
             "top3_confusion": top3,
             "top5_features": top5_cic_str,
             "interpretation": interp
         })
-        print(f"  CIC {cname:<18} (F1: {f1_c[idx]:.4f}, Support: {sup_c[idx]}): Top confusion -> {[(p[0], p[1]) for p in top3]}")
+        print(f"  CIC {cname:<18} (F1: {f1_c[idx]:.4f}, Support: {sup_c[idx]}, Flagged: {flagged_pct*100:.1f}%): Top confusion -> {[(p[0], p[1]) for p in top3]}")
 
     # -------------------------------------------------------------------------
     # 2. UNSW-NB15 Error Analysis (Analysis, Backdoor, Shellcode, Worms)
@@ -158,18 +164,22 @@ def run_stage_b8():
     target_unsw = ["Analysis", "Backdoor", "Shellcode", "Worms"]
     unsw_analysis_results = []
     
+    normal_idx = classes_u.index("Normal")
     for cname in target_unsw:
         idx = classes_u.index(cname)
         top3, sup = get_confusion_top3(y_te_u, preds_u, idx, classes_u)
+        class_preds_u = preds_u[y_te_u == idx]
+        flagged_cnt_u = int(np.sum(class_preds_u != normal_idx))
+        flagged_pct_u = float(flagged_cnt_u / len(class_preds_u))
         
         if cname == "Worms":
-            interp = "Data limit hypothesis: Extreme sample scarcity (only 44 test flows) and behavioral mimicry of scanning tools may cause frequent confusion with Reconnaissance and Generic traffic."
+            interp = "Data limit hypothesis: Extreme sample scarcity (44 test flows) and behavioral similarity with scanning vectors lead to frequent confusion with Exploits."
         elif cname == "Backdoor":
-            interp = "Masquerade hypothesis: Remote access backdoors may disguise payloads inside legitimate stateful TCP sessions, causing confusion with Normal traffic."
+            interp = "Behavioral overlap hypothesis: Remote access backdoors share flow duration and payload volume statistics with Exploits, Fuzzers, and DoS attacks."
         elif cname == "Analysis":
-            interp = "Behavioral overlap hypothesis: Port scan, vulnerability probes, and HTML analysis vectors may overlap with generic web crawling and administrative network audits."
+            interp = "Behavioral overlap hypothesis: Analysis probes share port-probing and payload characteristics with Exploits, Fuzzers, and DoS attack patterns."
         elif cname == "Shellcode":
-            interp = "Feature limitation hypothesis: Small binary payload bursts are frequently confused with Exploits, but payload size and TCP round-trip statistics might better separate them."
+            interp = "Feature limitation hypothesis: Small binary payload bursts are frequently confused with Exploits and Fuzzers; payload size and TCP round-trip statistics might better separate them."
         else:
             interp = "Data limit hypothesis: Extreme minority representation with overlapping session features."
             
@@ -179,11 +189,13 @@ def run_stage_b8():
             "recall": rec_u[idx],
             "precision": prec_u[idx],
             "support": sup_u[idx],
+            "flagged_attack_cnt": flagged_cnt_u,
+            "flagged_attack_pct": flagged_pct_u,
             "top3_confusion": top3,
             "top5_features": top5_u_str,
             "interpretation": interp
         })
-        print(f"  UNSW {cname:<12} (F1: {f1_u[idx]:.4f}, Support: {sup_u[idx]}): Top confusion -> {[(p[0], p[1]) for p in top3]}")
+        print(f"  UNSW {cname:<12} (F1: {f1_u[idx]:.4f}, Support: {sup_u[idx]}, Flagged: {flagged_pct_u*100:.1f}%): Top confusion -> {[(p[0], p[1]) for p in top3]}")
 
     # Log to experiments_v2.csv
     exp_row = {
@@ -215,14 +227,14 @@ def write_stage_b8_report(cic_results, unsw_results, top5_cic, top5_unsw):
         "### 1. CIC-IDS2017 Weak Class Analysis",
         f"- **Global Top-5 Predictive Features:** {top5_cic}",
         "",
-        "| Class | F1-Score | Recall | Test Support | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- |",
+        "| Class | F1-Score | Recall | Test Support | Flagged as Attack at All | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
     ]
     
     for r in cic_results:
         conf_str = "<br>".join([f"• **{name}**: {cnt:,d} ({pct:.1f}%)" for name, cnt, pct in r["top3_confusion"]])
         lines.append(
-            f"| **{r['class']}** | {r['f1']:.4f} | {r['recall']*100:.1f}% | {r['support']:,d} | {conf_str} | {r['interpretation']} |"
+            f"| **{r['class']}** | {r['f1']:.4f} | {r['recall']*100:.1f}% | {r['support']:,d} | **{r['flagged_attack_pct']*100:.1f}%** ({r['flagged_attack_cnt']:,d}/{r['support']:,d}) | {conf_str} | {r['interpretation']} |"
         )
         
     lines.extend([
@@ -230,14 +242,14 @@ def write_stage_b8_report(cic_results, unsw_results, top5_cic, top5_unsw):
         "### 2. UNSW-NB15 Rare Class Analysis",
         f"- **Global Top-5 Predictive Features:** {top5_unsw}",
         "",
-        "| Class | F1-Score | Recall | Test Support | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- |",
+        "| Class | F1-Score | Recall | Test Support | Flagged as Attack at All | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
     ])
     
     for r in unsw_results:
         conf_str = "<br>".join([f"• **{name}**: {cnt:,d} ({pct:.1f}%)" for name, cnt, pct in r["top3_confusion"]])
         lines.append(
-            f"| **{r['class']}** | {r['f1']:.4f} | {r['recall']*100:.1f}% | {r['support']:,d} | {conf_str} | {r['interpretation']} |"
+            f"| **{r['class']}** | {r['f1']:.4f} | {r['recall']*100:.1f}% | {r['support']:,d} | **{r['flagged_attack_pct']*100:.1f}%** ({r['flagged_attack_cnt']:,d}/{r['support']:,d}) | {conf_str} | {r['interpretation']} |"
         )
         
     lines.extend([
