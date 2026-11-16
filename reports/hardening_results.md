@@ -178,15 +178,14 @@ Identical here means identical in the selected features only.
 
 | Stage / Evaluation Check | Headline Measured Result | Target | Gate Status |
 | :--- | :--- | :--- | :--- |
-| **B6: Probability Calibration** | ECE = **0.00131** (10 quantile bins on test) | ECE $\le$ 0.05 | **PASS** |
-| **B6: Low-FPR Operating Point** | Benign FPR = **0.097%** (0.00097) at Recall = **99.84%** ($\tau = 0.7623$) | Benign FPR $\le$ 0.01 at $\ge$ 98% Recall | **PASS** |
-| **B7: Robustness (Feature Zeroing)** | Mean Attack F1 = **0.9743** ($\Delta = -0.0242$ dropping 10% features) | Diagnostic benchmark | **ROBUST** |
-| **B7: Robustness (Perturbations)** | Attack F1 = **0.8177** (+20% scale shift); F1 = **0.2426** (1% Gaussian noise) | Diagnostic benchmark | **CHARACTERIZED** |
-| **B8: Error Analysis (CIC-IDS2017)** | Infiltration (F1: 0.5714), Heartbleed (F1: 0.6667), Bot (F1: 0.7764) | Weak classes diagnosed | **IDENTIFIED** |
-| **B8: Error Analysis (UNSW-NB15)** | Analysis (F1: 0.0378), Backdoor (F1: 0.0452), Worms (F1: 0.1201) | Rare classes diagnosed | **IDENTIFIED** |
-| **B9: Binary Batch Throughput** | **241,701 flows/s** (100k batch); 28,766 flows/s (1k batch) | $\ge$ 50,000 flows/s | **PASS** |
-| **B9: Multiclass Batch Throughput** | **147,927 flows/s** (100k batch); 15,978 flows/s (1k batch) | Informational | **MEASURED** |
-| **B9: Model Artifact Footprint** | Binary: **0.31 MB** (320 KB); Multiclass: **3.31 MB** (3.47 MB) | Compact edge footprint | **PASS** |
+| **B6: Probability Calibration** | ECE = **0.00131** (10 quantile bins on test) | none set | n/a (measurement only) |
+| **B6: Low-FPR Operating Point** | Benign FPR = **0.097%** (0.00097) at Recall = **99.84%** ($\tau = 0.7623$) | none set | n/a (measurement only) |
+| **B7: Robustness (Feature Zeroing)** | Mean Attack F1 = **0.9743** ($\Delta = -0.0242$ dropping 10% features) | none set | n/a (measurement only) |
+| **B7: Robustness (Perturbations)** | Attack F1 = **0.8177** (+20% scale shift); F1 = **0.2426** (1% Gaussian noise) | none set | n/a (measurement only) |
+| **B8: Error Analysis (CIC-IDS2017)** | Infiltration (F1: 0.5714), Heartbleed (F1: 0.6667), Bot (F1: 0.7764) | none set | n/a (measurement only) |
+| **B8: Error Analysis (UNSW-NB15)** | Analysis (F1: 0.0378), Backdoor (F1: 0.0452), Worms (F1: 0.1201) | none set | n/a (measurement only) |
+| **B9: Binary Batch Throughput** | **241,701 flows/s** (100k batch); 28,766 flows/s (1k batch) | none set | n/a (measurement only) |
+| **B9: Multiclass Batch Throughput** | **147,927 flows/s** (100k batch); 15,978 flows/s (1k batch) | none set | n/a (measurement only) |
 
 ## Stage B6: Calibration, Operating Points & Base-Rate Analysis
 
@@ -264,28 +263,28 @@ Error analysis was conducted on the weakest detection classes for both benchmark
 ### 1. CIC-IDS2017 Weak Class Analysis
 - **Global Top-5 Predictive Features:** `Avg Bwd Segment Size` (0.118), `Packet Length Variance` (0.082), `Average Packet Size` (0.075), `Max Packet Length` (0.065), `Subflow Fwd Bytes` (0.057)
 
-| Class | F1-Score | Recall | Test Support | Top-3 Predicted Classes (Confusion) | Cautious Diagnostic Interpretation |
+| Class | F1-Score | Recall | Test Support | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Bot** | 0.7764 | 85.6% | 292 | • **Bot**: 250 (85.6%)<br>• **BENIGN**: 42 (14.4%) | **Interpretation:** Overlapping behaviour: Botnet background heartbeats and command-and-control beacons closely resemble periodic benign HTTPS/DNS traffic patterns, as confirmed in time-block analysis. |
-| **DoS Slowhttptest** | 0.9615 | 98.7% | 784 | • **DoS Slowhttptest**: 774 (98.7%)<br>• **DoS slowloris**: 6 (0.8%)<br>• **BENIGN**: 3 (0.4%) | **Interpretation:** Overlapping behaviour: Slowhttptest holds connections open with low packet rates, mimicking congested or high-latency benign HTTP sessions. |
-| **Heartbleed** | 0.6667 | 50.0% | 2 | • **BENIGN**: 1 (50.0%)<br>• **Heartbleed**: 1 (50.0%) | **Interpretation:** Data limit: With only 2 test samples (and 11 raw flows globally), sample scarcity prevents statistical generalization. |
-| **Infiltration** | 0.5714 | 40.0% | 5 | • **BENIGN**: 3 (60.0%)<br>• **Infiltration**: 2 (40.0%) | **Interpretation:** Data limit: With only 5 test samples (36 raw flows), extreme representation deficit severely restricts learning discriminative multi-hop infiltration patterns. |
-| **Web Attack** | 0.9467 | 91.3% | 321 | • **Web Attack**: 293 (91.3%)<br>• **BENIGN**: 28 (8.7%) | **Interpretation:** Data limit & fixable: Web attacks (XSS, SQLi, Brute Force) consist of few short flows whose statistical flow aggregates overlap with HTTP web browsing; HTTP header feature extraction would improve detection. |
+| **Bot** | 0.7764 | 85.6% | 292 | • **Bot**: 250 (85.6%)<br>• **BENIGN**: 42 (14.4%) | Behavioral overlap hypothesis: Botnet background heartbeats and command-and-control beacons may closely resemble periodic benign HTTPS/DNS traffic patterns. |
+| **DoS Slowhttptest** | 0.9615 | 98.7% | 784 | • **DoS Slowhttptest**: 774 (98.7%)<br>• **DoS slowloris**: 6 (0.8%)<br>• **BENIGN**: 3 (0.4%) | Behavioral overlap hypothesis: Slowhttptest holds connections open with low packet rates, which may mimic congested or high-latency benign HTTP sessions. |
+| **Heartbleed** | 0.6667 | 50.0% | 2 | • **BENIGN**: 1 (50.0%)<br>• **Heartbleed**: 1 (50.0%) | Data limit hypothesis: With only 2 test samples (and 11 raw flows globally), sample scarcity may prevent statistical generalization. |
+| **Infiltration** | 0.5714 | 40.0% | 5 | • **BENIGN**: 3 (60.0%)<br>• **Infiltration**: 2 (40.0%) | Data limit hypothesis: With only 5 test samples (36 raw flows), extreme representation deficit may restrict learning discriminative multi-hop infiltration patterns. |
+| **Web Attack** | 0.9467 | 91.3% | 321 | • **Web Attack**: 293 (91.3%)<br>• **BENIGN**: 28 (8.7%) | Feature limitation hypothesis: Web attacks (XSS, SQLi, Brute Force) consist of few short flows whose statistical flow aggregates may overlap with HTTP web browsing; HTTP header feature extraction might improve detection. |
 
 ### 2. UNSW-NB15 Rare Class Analysis
 - **Global Top-5 Predictive Features:** `sbytes` (8176), `smean` (7742), `sload` (6908), `ct_srv_src` (5092), `dur` (4584)
 
-| Class | F1-Score | Recall | Test Support | Top-3 Predicted Classes (Confusion) | Cautious Diagnostic Interpretation |
+| Class | F1-Score | Recall | Test Support | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Analysis** | 0.0378 | 6.4% | 677 | • **Exploits**: 241 (35.6%)<br>• **Fuzzers**: 123 (18.2%)<br>• **DoS**: 105 (15.5%) | **Interpretation:** Overlapping behaviour: Port scan, vulnerability probes, and HTML analysis vectors closely overlap with generic web crawling and administrative network audits. |
-| **Backdoor** | 0.0452 | 9.1% | 583 | • **Exploits**: 149 (25.6%)<br>• **Fuzzers**: 128 (22.0%)<br>• **DoS**: 110 (18.9%) | **Interpretation:** Data limit: With 583 test flows, remote access backdoors actively disguise payloads inside legitimate stateful TCP sessions, causing widespread confusion with Normal traffic. |
-| **Shellcode** | 0.3376 | 59.8% | 378 | • **Shellcode**: 226 (59.8%)<br>• **Exploits**: 46 (12.2%)<br>• **Fuzzers**: 39 (10.3%) | **Interpretation:** Fixable: Small binary payload bursts are frequently confused with Exploits, but payload size and TCP round-trip statistics could be refined to better separate them. |
-| **Worms** | 0.1201 | 45.5% | 44 | • **Worms**: 20 (45.5%)<br>• **Exploits**: 19 (43.2%)<br>• **Generic**: 2 (4.5%) | **Interpretation:** Data limit: Extreme sample scarcity (only 44 test flows) and behavioral mimicry of scanning tools cause frequent confusion with Reconnaissance and Generic traffic. |
+| **Analysis** | 0.0378 | 6.4% | 677 | • **Exploits**: 241 (35.6%)<br>• **Fuzzers**: 123 (18.2%)<br>• **DoS**: 105 (15.5%) | Behavioral overlap hypothesis: Port scan, vulnerability probes, and HTML analysis vectors may overlap with generic web crawling and administrative network audits. |
+| **Backdoor** | 0.0452 | 9.1% | 583 | • **Exploits**: 149 (25.6%)<br>• **Fuzzers**: 128 (22.0%)<br>• **DoS**: 110 (18.9%) | Masquerade hypothesis: Remote access backdoors may disguise payloads inside legitimate stateful TCP sessions, causing confusion with Normal traffic. |
+| **Shellcode** | 0.3376 | 59.8% | 378 | • **Shellcode**: 226 (59.8%)<br>• **Exploits**: 46 (12.2%)<br>• **Fuzzers**: 39 (10.3%) | Feature limitation hypothesis: Small binary payload bursts are frequently confused with Exploits, but payload size and TCP round-trip statistics might better separate them. |
+| **Worms** | 0.1201 | 45.5% | 44 | • **Worms**: 20 (45.5%)<br>• **Exploits**: 19 (43.2%)<br>• **Generic**: 2 (4.5%) | Data limit hypothesis: Extreme sample scarcity (only 44 test flows) and behavioral mimicry of scanning tools may cause frequent confusion with Reconnaissance and Generic traffic. |
 
 > [!NOTE]
-> **Synthesis of Error Mechanisms:**
-> 1. **Extreme Sample Scarcity (Data Limit):** Classes with fewer than 100 instances (`Heartbleed`, `Infiltration`, `Worms`) lack the statistical density required to form isolated decision regions without severe overfitting.
-> 2. **Transport-Layer Behavioral Overlap:** Low-rate attacks (`Bot`, `DoS Slowhttptest`, `Backdoor`) deliberately mimic normal HTTP/TCP handshake cadence, rendering pure flow-duration and packet-length statistics insufficient without payload introspection.
+> ### Hypotheses (not tested)
+> 1. *Sample scarcity hypothesis:* Classes with fewer than 100 instances (`Heartbleed`, `Infiltration`, `Worms`) may lack the statistical density required to form isolated decision regions without severe overfitting.
+> 2. *Transport-layer overlap hypothesis:* Low-rate attacks (`Bot`, `DoS Slowhttptest`, `Backdoor`) may mimic normal HTTP/TCP handshake cadence, rendering pure flow-duration and packet-length statistics insufficient without payload introspection.
 
 ## Stage B9: Inference Latency, Throughput & Model Size Benchmark
 

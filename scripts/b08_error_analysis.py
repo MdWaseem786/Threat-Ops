@@ -99,21 +99,21 @@ def run_stage_b8():
         
         # Interpretation synthesis
         if cname == "Heartbleed":
-            interp = "Data limit: With only 2 test samples (and 11 raw flows globally), sample scarcity prevents statistical generalization."
+            interp = "Data limit hypothesis: With only 2 test samples (and 11 raw flows globally), sample scarcity may prevent statistical generalization."
         elif cname == "Infiltration":
-            interp = "Data limit: With only 5 test samples (36 raw flows), extreme representation deficit severely restricts learning discriminative multi-hop infiltration patterns."
+            interp = "Data limit hypothesis: With only 5 test samples (36 raw flows), extreme representation deficit may restrict learning discriminative multi-hop infiltration patterns."
         elif cname == "Bot":
-            interp = "Overlapping behaviour: Botnet background heartbeats and command-and-control beacons closely resemble periodic benign HTTPS/DNS traffic patterns, as confirmed in time-block analysis."
+            interp = "Behavioral overlap hypothesis: Botnet background heartbeats and command-and-control beacons may closely resemble periodic benign HTTPS/DNS traffic patterns."
         elif cname == "Web Attack":
-            interp = "Data limit & fixable: Web attacks (XSS, SQLi, Brute Force) consist of few short flows whose statistical flow aggregates overlap with HTTP web browsing; HTTP header feature extraction would improve detection."
+            interp = "Feature limitation hypothesis: Web attacks (XSS, SQLi, Brute Force) consist of few short flows whose statistical flow aggregates may overlap with HTTP web browsing; HTTP header feature extraction might improve detection."
         elif cname == "DoS Slowhttptest":
-            interp = "Overlapping behaviour: Slowhttptest holds connections open with low packet rates, mimicking congested or high-latency benign HTTP sessions."
+            interp = "Behavioral overlap hypothesis: Slowhttptest holds connections open with low packet rates, which may mimic congested or high-latency benign HTTP sessions."
         elif cname == "DoS slowloris":
-            interp = "Overlapping behaviour: Slowloris mimics sluggish benign TCP clients by slowly sending partial headers, overlapping with normal client lag."
+            interp = "Behavioral overlap hypothesis: Slowloris may mimic sluggish benign TCP clients by slowly sending partial headers, overlapping with normal client lag."
         elif cname == "SSH-Patator":
-            interp = "Fixable: Small timing and failed handshake packet-length features distinguish failed brute-force sequences from legitimate interactive sessions."
+            interp = "Feature limitation hypothesis: Small timing and failed handshake packet-length features might distinguish failed brute-force sequences from legitimate interactive sessions."
         else:
-            interp = "Data limit: Small minority representation and overlapping transport-layer feature distributions create classification ambiguity."
+            interp = "Data limit hypothesis: Small minority representation and overlapping transport-layer feature distributions create classification ambiguity."
             
         cic_analysis_results.append({
             "class": cname,
@@ -163,15 +163,15 @@ def run_stage_b8():
         top3, sup = get_confusion_top3(y_te_u, preds_u, idx, classes_u)
         
         if cname == "Worms":
-            interp = "Data limit: Extreme sample scarcity (only 44 test flows) and behavioral mimicry of scanning tools cause frequent confusion with Reconnaissance and Generic traffic."
+            interp = "Data limit hypothesis: Extreme sample scarcity (only 44 test flows) and behavioral mimicry of scanning tools may cause frequent confusion with Reconnaissance and Generic traffic."
         elif cname == "Backdoor":
-            interp = "Data limit: With 583 test flows, remote access backdoors actively disguise payloads inside legitimate stateful TCP sessions, causing widespread confusion with Normal traffic."
+            interp = "Masquerade hypothesis: Remote access backdoors may disguise payloads inside legitimate stateful TCP sessions, causing confusion with Normal traffic."
         elif cname == "Analysis":
-            interp = "Overlapping behaviour: Port scan, vulnerability probes, and HTML analysis vectors closely overlap with generic web crawling and administrative network audits."
+            interp = "Behavioral overlap hypothesis: Port scan, vulnerability probes, and HTML analysis vectors may overlap with generic web crawling and administrative network audits."
         elif cname == "Shellcode":
-            interp = "Fixable: Small binary payload bursts are frequently confused with Exploits, but payload size and TCP round-trip statistics could be refined to better separate them."
+            interp = "Feature limitation hypothesis: Small binary payload bursts are frequently confused with Exploits, but payload size and TCP round-trip statistics might better separate them."
         else:
-            interp = "Data limit: Extreme minority representation with overlapping session features."
+            interp = "Data limit hypothesis: Extreme minority representation with overlapping session features."
             
         unsw_analysis_results.append({
             "class": cname,
@@ -215,14 +215,14 @@ def write_stage_b8_report(cic_results, unsw_results, top5_cic, top5_unsw):
         "### 1. CIC-IDS2017 Weak Class Analysis",
         f"- **Global Top-5 Predictive Features:** {top5_cic}",
         "",
-        "| Class | F1-Score | Recall | Test Support | Top-3 Predicted Classes (Confusion) | Cautious Diagnostic Interpretation |",
+        "| Class | F1-Score | Recall | Test Support | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |",
         "| :--- | :--- | :--- | :--- | :--- | :--- |",
     ]
     
     for r in cic_results:
         conf_str = "<br>".join([f"• **{name}**: {cnt:,d} ({pct:.1f}%)" for name, cnt, pct in r["top3_confusion"]])
         lines.append(
-            f"| **{r['class']}** | {r['f1']:.4f} | {r['recall']*100:.1f}% | {r['support']:,d} | {conf_str} | **Interpretation:** {r['interpretation']} |"
+            f"| **{r['class']}** | {r['f1']:.4f} | {r['recall']*100:.1f}% | {r['support']:,d} | {conf_str} | {r['interpretation']} |"
         )
         
     lines.extend([
@@ -230,22 +230,22 @@ def write_stage_b8_report(cic_results, unsw_results, top5_cic, top5_unsw):
         "### 2. UNSW-NB15 Rare Class Analysis",
         f"- **Global Top-5 Predictive Features:** {top5_unsw}",
         "",
-        "| Class | F1-Score | Recall | Test Support | Top-3 Predicted Classes (Confusion) | Cautious Diagnostic Interpretation |",
+        "| Class | F1-Score | Recall | Test Support | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |",
         "| :--- | :--- | :--- | :--- | :--- | :--- |",
     ])
     
     for r in unsw_results:
         conf_str = "<br>".join([f"• **{name}**: {cnt:,d} ({pct:.1f}%)" for name, cnt, pct in r["top3_confusion"]])
         lines.append(
-            f"| **{r['class']}** | {r['f1']:.4f} | {r['recall']*100:.1f}% | {r['support']:,d} | {conf_str} | **Interpretation:** {r['interpretation']} |"
+            f"| **{r['class']}** | {r['f1']:.4f} | {r['recall']*100:.1f}% | {r['support']:,d} | {conf_str} | {r['interpretation']} |"
         )
         
     lines.extend([
         "",
         "> [!NOTE]",
-        "> **Synthesis of Error Mechanisms:**",
-        "> 1. **Extreme Sample Scarcity (Data Limit):** Classes with fewer than 100 instances (`Heartbleed`, `Infiltration`, `Worms`) lack the statistical density required to form isolated decision regions without severe overfitting.",
-        "> 2. **Transport-Layer Behavioral Overlap:** Low-rate attacks (`Bot`, `DoS Slowhttptest`, `Backdoor`) deliberately mimic normal HTTP/TCP handshake cadence, rendering pure flow-duration and packet-length statistics insufficient without payload introspection.",
+        "> ### Hypotheses (not tested)",
+        "> 1. *Sample scarcity hypothesis:* Classes with fewer than 100 instances (`Heartbleed`, `Infiltration`, `Worms`) may lack the statistical density required to form isolated decision regions without severe overfitting.",
+        "> 2. *Transport-layer overlap hypothesis:* Low-rate attacks (`Bot`, `DoS Slowhttptest`, `Backdoor`) may mimic normal HTTP/TCP handshake cadence, rendering pure flow-duration and packet-length statistics insufficient without payload introspection.",
         ""
     ])
     

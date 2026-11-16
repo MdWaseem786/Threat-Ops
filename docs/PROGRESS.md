@@ -18,23 +18,38 @@
 - [ ] B4: Corrected labels check (data/raw/cic_corrected)
 - [ ] B5: Unseen-attack test on CIC (leave-one-class-out >=500 samples)
 - [x] B6: Calibration, operating points (FPR at 0.1%, 0.5%, 1.0%), and base rate
-  - ECE = 0.00131 across 10 quantile bins on test set.
+  - ECE = 0.00131 across 10 quantile bins on test set. Target: none set; Gate status: n/a (measurement only).
   - Val-calibrated FPR <= 0.1% yields threshold 0.76230, test FPR = 0.097%, test attack recall = 99.843%, precision = 99.53%, false alerts = 965.0/million flows.
   - Base-rate analysis and three-level severity scheme documented in `reports/hardening_results.md`.
 - [x] B7: Robustness test (Gaussian noise, zeroed columns, scale shifts)
+  - Target: none set; Gate status: n/a (measurement only).
   - Clean baseline: Recall = 99.94%, FPR = 0.156%, F1 = 0.9985.
   - 10% feature dropout: Mean F1 = 0.9743 (Delta = -0.0242); worst-case F1 = 0.9349.
   - Multiplicative scale shift: +20% F1 = 0.8177; -20% F1 = 0.4284.
   - Gaussian noise: 1% std F1 = 0.2426; 5% std F1 = 0.0964; 10% std F1 = 0.0805.
 - [x] B8: Error analysis for weakest classes (CIC & UNSW)
+  - Target: none set; Gate status: n/a (measurement only).
   - CIC weakest classes: Infiltration (F1: 0.5714, support 5), Heartbleed (F1: 0.6667, support 2), Bot (F1: 0.7764, support 292).
   - UNSW chronic rare classes: Analysis (F1: 0.0378, support 677), Backdoor (F1: 0.0452, support 583), Worms (F1: 0.1201, support 44).
-  - Confusion patterns and diagnostic root-cause categorizations (data limit vs behavioral overlap) documented in `reports/hardening_results.md`.
+  - Hypotheses (not tested): sample scarcity and transport-layer behavioral overlap documented in `reports/hardening_results.md`.
 - [x] B9: Speed and size benchmark (latency, throughput, model sizes)
-  - Binary model (`cic_ids2017_binary_model.joblib`): Size = 0.31 MB, median single latency = 31.42 ms (p95: 45.05 ms), 1k batch throughput = 28,766 flows/s, 100k batch throughput = 241,701 flows/s (Target >= 50,000 flows/s -> PASS).
+  - Target: none set; Gate status: n/a (measurement only).
+  - Binary model (`cic_ids2017_binary_model.joblib`): Size = 0.31 MB, median single latency = 31.42 ms (p95: 45.05 ms), 1k batch throughput = 28,766 flows/s, 100k batch throughput = 241,701 flows/s.
   - Multiclass model (`cic_ids2017_best_model.joblib`): Size = 3.31 MB, median single latency = 37.02 ms (p95: 64.13 ms), 1k batch throughput = 15,978 flows/s, 100k batch throughput = 147,927 flows/s.
 - [ ] B10: Model comparison and report cards (LGBM, RF, Extra Trees, MLP)
 - [ ] B11: Evaluation ladder summary table and ladder.png
+
+### Stages B6–B9 Hardening Summary Table
+| Stage / Evaluation Check | Headline Measured Result | Target | Gate Status |
+| :--- | :--- | :--- | :--- |
+| **B6: Probability Calibration** | ECE = **0.00131** (10 quantile bins on test) | none set | n/a (measurement only) |
+| **B6: Low-FPR Operating Point** | Benign FPR = **0.097%** (0.00097) at Recall = **99.84%** ($\tau = 0.7623$) | none set | n/a (measurement only) |
+| **B7: Robustness (Feature Zeroing)** | Mean Attack F1 = **0.9743** ($\Delta = -0.0242$ dropping 10% features) | none set | n/a (measurement only) |
+| **B7: Robustness (Perturbations)** | Attack F1 = **0.8177** (+20% scale shift); F1 = **0.2426** (1% Gaussian noise) | none set | n/a (measurement only) |
+| **B8: Error Analysis (CIC-IDS2017)** | Infiltration (F1: 0.5714), Heartbleed (F1: 0.6667), Bot (F1: 0.7764) | none set | n/a (measurement only) |
+| **B8: Error Analysis (UNSW-NB15)** | Analysis (F1: 0.0378), Backdoor (F1: 0.0452), Worms (F1: 0.1201) | none set | n/a (measurement only) |
+| **B9: Binary Batch Throughput** | **241,701 flows/s** (100k batch); 28,766 flows/s (1k batch) | none set | n/a (measurement only) |
+| **B9: Multiclass Batch Throughput** | **147,927 flows/s** (100k batch); 15,978 flows/s (1k batch) | none set | n/a (measurement only) |
 
 ## Done (Phase A)
 - [x] **Stage 0: Environment & Raw Data Verification**

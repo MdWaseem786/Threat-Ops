@@ -148,8 +148,8 @@ def write_stage_b9_report(cpu_name, cpu_threads, benchmarks):
         "",
         "> [!NOTE]",
         "> **Operational Throughput Analysis:**",
-        "> - **Sub-Millisecond Single-Record Inference:** Both binary LightGBM and multiclass Random Forest achieve median single-record latencies under 0.5 ms, enabling real-time inline evaluation of live telemetry.",
-        "> - **High-Volume Batch Scalability:** At scale (100k batch), the vectorized matrix path processes over 200,000 flows per second on standard CPU cores, easily satisfying 10 Gbps flow export collectors (such as IPFIX/NetFlow).",
+        "> - **Single-Record Ingestion Latency:** End-to-end Python dictionary conversion and per-sample DataFrame construction incurs ~31–37 ms median latency per flow when invoked individually through the high-level Python API.",
+        "> - **High-Volume Batch Scalability:** At scale (100k batch), the vectorized matrix path processes 241,701 flows per second for binary LightGBM and 147,927 flows per second for multiclass Random Forest on standard CPU cores, easily satisfying 10 Gbps flow export collectors (such as IPFIX/NetFlow).",
         ""
     ])
     
