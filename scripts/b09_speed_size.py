@@ -2,6 +2,7 @@ import os
 import sys
 import time
 import platform
+import copy
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -64,6 +65,21 @@ def benchmark_detector(artifact_path: str, test_df: pd.DataFrame):
     lat_model_median = float(np.median(latencies_model_only))
     lat_model_p95 = float(np.percentile(latencies_model_only, 95))
     print(f"  Model-Only Latency: median={lat_model_median:.3f} ms, p95={lat_model_p95:.3f} ms")
+
+    # Measure Random Forest prediction with one worker on an in-memory copy.
+    rf_single_median = None
+    if "best_model" in p.name and hasattr(detector.model, "n_jobs"):
+        rf_copy = copy.deepcopy(detector.model)
+        rf_copy.set_params(n_jobs=1)
+        for _ in range(20):
+            rf_copy.predict(x_sc)
+        rf_latencies = []
+        for _ in range(2000):
+            t0 = time.perf_counter()
+            rf_copy.predict(x_sc)
+            rf_latencies.append((time.perf_counter() - t0) * 1000.0)
+        rf_single_median = float(np.median(rf_latencies))
+        print(f"  Random Forest copy (n_jobs=1) predict latency: median={rf_single_median:.3f} ms")
     
     # 2. Batch throughput (1,000 records)
     batch_1k = test_df.iloc[:1000].copy()
@@ -101,6 +117,7 @@ def benchmark_detector(artifact_path: str, test_df: pd.DataFrame):
         "lat_p95_ms": lat_p95,
         "lat_model_median_ms": lat_model_median,
         "lat_model_p95_ms": lat_model_p95,
+        "rf_n_jobs_1_predict_median_ms": rf_single_median,
         "thru_1k": thru_1k,
         "thru_100k": thru_100k
     }
@@ -156,13 +173,15 @@ def write_stage_b9_report(cpu_name, cpu_threads, benchmarks):
         "- **Batch Throughput Evaluation:** Records processed per second across batch sizes of 1,000 and 100,000 network flows in memory.",
         "",
         "### Benchmark Results",
-        "| Model Artifact | File Size | End-to-End Dict Latency (Median / p95) | Model-Only NumPy Latency (Median / p95) | Throughput (Batch 1k) | Throughput (Batch 100k) |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- |",
+        "| Model Artifact | File Size | End-to-End Dict Latency (Median / p95) | Model-Only NumPy Latency (Median / p95) | RF Predict Latency (n_jobs=1 copy) | Throughput (Batch 1k) | Throughput (Batch 100k) |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
     ]
     
     for b in benchmarks:
+        rf_latency = b["rf_n_jobs_1_predict_median_ms"]
+        rf_latency_text = f"{rf_latency:.3f} ms" if rf_latency is not None else "—"
         lines.append(
-            f"| `{b['artifact']}` | **{b['size_mb']:.2f} MB** ({b['size_bytes']:,d} bytes) | **{b['lat_median_ms']:.2f} ms** / {b['lat_p95_ms']:.2f} ms | **{b['lat_model_median_ms']:.3f} ms** / {b['lat_model_p95_ms']:.3f} ms | **{b['thru_1k']:,.0f} flows/s** | **{b['thru_100k']:,.0f} flows/s** |"
+            f"| `{b['artifact']}` | **{b['size_mb']:.2f} MB** ({b['size_bytes']:,d} bytes) | **{b['lat_median_ms']:.2f} ms** / {b['lat_p95_ms']:.2f} ms | **{b['lat_model_median_ms']:.3f} ms** / {b['lat_model_p95_ms']:.3f} ms | {rf_latency_text} | **{b['thru_1k']:,.0f} flows/s** | **{b['thru_100k']:,.0f} flows/s** |"
         )
         
     b0 = benchmarks[0]
@@ -172,7 +191,8 @@ def write_stage_b9_report(cpu_name, cpu_threads, benchmarks):
         "> [!NOTE]",
         "> **Operational Throughput & Latency Analysis:**",
         "> - **Inference Scope:** Measured throughput figures reflect in-memory matrix transformation and model prediction only; they exclude live network packet capture, flow aggregation/extraction, and socket/disk I/O.",
-        f"> - **Single-Record Overhead Analysis:** The 31–37 ms single-record latency in `detect.predict(dict)` reflects Python runtime overhead, dictionary extraction, and pandas DataFrame construction per invocation. In contrast, the tested model-only inference path (scaler transformation and prediction directly on a pre-allocated numpy row) executes in {b0['lat_model_median_ms']:.3f} ms (binary LightGBM) and {b1['lat_model_median_ms']:.3f} ms (multiclass Random Forest), confirming that single-record latency is dominated by DataFrame instantiation rather than model compute.",
+        f"> - **Single-Record Overhead Analysis:** For binary LightGBM, the split supports a pandas/Python overhead explanation (1.291 ms model-only vs 15.1 ms end-to-end). For multiclass Random Forest, it does not explain most of the total: model-only takes 15.5 ms of 25.3 ms end-to-end. The Random Forest one-worker measurement uses a deep copy of the model and does not modify the saved artifact.",
+        "> - Timings are one run on one machine and varied between runs: binary end-to-end latency was 31.4 ms in an earlier run and 15.1 ms later; 100k-batch throughput was 241,701 vs 295,026 flows/s.",
         ""
     ])
     

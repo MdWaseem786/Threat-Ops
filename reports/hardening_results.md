@@ -71,7 +71,7 @@
 ### Final Untouched Test Split Confirmation Run
 | Metric | Target | Untouched Test Result | Status |
 | :--- | :--- | :--- | :--- |
-| Binary Attack F1 | Reference | **0.9959** | Robust |
+| Binary Attack F1 | Reference | **0.9959** | |
 | Attack Recall | >= 0.980 | **0.9995** | PASS |
 | Benign FPR | <= 0.010 | **0.0016** | PASS |
 | Multiclass Macro-F1 | >= 0.900 | **0.8951** | PASS |
@@ -228,7 +228,7 @@ In production enterprise networks, intrusion events are exceedingly rare relativ
 
 These calculations assume the benign FPR measured on CIC-IDS2017 lab traffic carries over to the deployment network, which is not tested here.
 
-## Stage B7: Robustness & Adversarial Perturbation Testing
+## Stage B7: Robustness Testing
 
 ### Evaluation Protocol
 - **Evaluation Dataset:** Fixed test partition sample of **100,000** benign flows and all **63,861** attack flows (seed 42).
@@ -299,11 +299,10 @@ Comparing the original additive noise model against relative multiplicative nois
 | Multiplicative Relative (5%) | 85.33% | 0.149% | **0.9197** | -14.61% | -0.008% | -0.0788 |
 | Additive Clipped/Rounded (5%) | 5.37% | 3.785% | **0.0965** | -94.58% | +3.628% | -0.9020 |
 
-### Interpretation (Hypotheses Tested & Diagnostic Outcome)
-- **Support for (b) Artifact of Global Std Scaling on Heavy-Tailed Features:** Strong support. Highly skewed features with heavy tails (e.g. packet lengths, window sizes, flow duration) exhibit massive training standard deviations relative to typical median values and discrete gaps. In particular, injecting 1% of global standard deviation into sparse integer-valued features generates synthetic values thousands of times larger than normal discrete step sizes (ratio >> 100). Under **Multiplicative Relative Noise** (where noise is proportional to individual feature magnitude rather than global variance), the model retains strong performance at 1% noise, demonstrating that global standard deviation scaling is the primary driver of the apparent collapse.
-- **Support for (a) Software Bug:** Not supported. Mathematical verification confirmed empirical standard deviation matches target standard deviation exactly.
-- **Support for (c) Real Decision Boundary Brittleness:** Partial support. Even under integer-rounding and non-negative clipping, additive noise still degrades recall, indicating that LightGBM's learned split thresholds for certain high-importance features occupy narrow operational windows.
-- **What could not be determined:** The exact operational threshold where physical network telemetry jitter transitions from harmless perturbation to decision boundary crossing under production conditions cannot be established without live packet jitter traces.
+### Diagnostic Conclusion
+Additive noise sized by training standard deviation collapses attack recall. Relative (multiplicative) noise costs 2.3 recall points at 1% and 14.6 points at 5%. Integer rounding and non-negative clipping did not materially change the additive-noise result. The per-feature ratio (1% of training std divided by median value gap) does not rank observed damage: among the five most damaged features, `Flow IAT Min` has the largest ratio (15,149.12) and the least damage (95.00% recall). These measurements do not establish global standard-deviation scaling as the explanation.
+
+Untested alternatives include sensitivity to exact zeros or sentinel/fixed values in window-size and header features, and perturbation compounding across the 43 features. The 10 most common training values for `Init_Win_bytes_backward` and `Bwd Header Length` are emitted into this section by `scripts/b07b_noise_diagnostic.py` when B7b is rerun.
 
 ## Stage B8: Comprehensive Error Analysis & Root-Cause Attribution
 
@@ -355,4 +354,5 @@ Error analysis was conducted on the weakest detection classes for both benchmark
 > [!NOTE]
 > **Operational Throughput & Latency Analysis:**
 > - **Inference Scope:** Measured throughput figures reflect in-memory matrix transformation and model prediction only; they exclude live network packet capture, flow aggregation/extraction, and socket/disk I/O.
-> - **Single-Record Overhead Analysis:** The 31–37 ms single-record latency in `detect.predict(dict)` reflects Python runtime overhead, dictionary extraction, and pandas DataFrame construction per invocation. In contrast, the tested model-only inference path (scaler transformation and prediction directly on a pre-allocated numpy row) executes in 1.291 ms (binary LightGBM) and 15.475 ms (multiclass Random Forest), confirming that single-record latency is dominated by DataFrame instantiation rather than model compute.
+> - **Single-Record Overhead Analysis:** For the binary model, the model-only vs end-to-end split supports a pandas/Python overhead explanation (1.29 ms vs 15.1 ms). For multiclass Random Forest, it does not explain most of the total: model-only takes 15.5 ms of 25.3 ms end-to-end. A separate single-row RF prediction timing with `n_jobs=1` on a copy of the model is being measured by the benchmark script.
+> - Timings are one run on one machine and varied between runs: binary end-to-end latency was 31.4 ms earlier and 15.1 ms later; 100k-batch throughput was 241,701 vs 295,026 flows/s.

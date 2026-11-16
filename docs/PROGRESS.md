@@ -28,20 +28,28 @@
   - Cause under investigation (see B7b); do not cite as model resilience.
 - [x] B7b: Noise sensitivity & collapse diagnostic (`scripts/b07b_noise_diagnostic.py`)
   - Target: none set; Gate status: n/a (measurement only).
-  - Sanity check: Confirmed noise is generated in raw space; empirical std matches target (ratio: 1.0036).
+  - Sanity check: Raw-space empirical std ratio was 1.0036 for `ACK Flag Count` only.
   - Per-feature sensitivity: Identified most damaging features (`Init_Win_bytes_backward` drops recall to 66.50%; `Bwd Header Length` drops recall to 78.43%). Heavy-tailed discrete features have massive global std vs. small median step sizes (ratios up to 15,149x).
   - Alternative noise models: Multiplicative relative noise retains **97.64% recall** (F1: 0.9870) at 1% noise and **85.33% recall** (F1: 0.9197) at 5% noise. Additive noise with integer rounding/clipping behaves identically to standard additive noise (14.48% recall).
-  - Diagnostic conclusion: Strongly supports hypothesis (b) (artifact of global std scaling on heavy-tailed features) with partial support for (c) (split threshold sensitivity); rejects hypothesis (a) (software bug).
+  - Diagnostic conclusion: The per-feature ratio does not rank damage; `Flow IAT Min` has the largest ratio among the top five but the least damage. Global std scaling is not established. Untested alternatives include exact zeros/sentinel values in window/header features and compounding across 43 features. Script now emits the 10 most common training values for the two cited features when rerun.
 - [x] B8: Error analysis for weakest classes (CIC & UNSW)
   - Target: none set; Gate status: n/a (measurement only).
   - Column labeled "Hypotheses (not tested)".
   - "Flagged as attack at all" column added: CIC weak classes flagged at 40.0% (Infiltration), 50.0% (Heartbleed), 85.6% (Bot), 91.3% (Web Attack), 99.6% (DoS Slowhttptest); UNSW rare classes flagged at 92.1% (Shellcode), 93.2% (Worms), 94.1% (Analysis), 95.0% (Backdoor).
   - Interpretations rewritten strictly matching each row's own confusion matrix; removed claims about Normal or Reconnaissance. Removed "as confirmed in time-block analysis" from Bot.
+  - Repeatability fix: the UNSW model is saved after training with B1 settings/seed 42 and loaded for subsequent B8 runs. Measurement confirmation is pending because this workspace lacks `.venv`, data, and model artifacts.
 - [x] B9: Speed and size benchmark (latency, throughput, model sizes)
   - Target: none set; Gate status: n/a (measurement only).
   - Binary model: 0.31 MB; End-to-end dict latency = 15.10 ms (median) / 17.50 ms (p95); Model-only NumPy latency = 1.291 ms (median) / 1.473 ms (p95); Batch throughput = 295,026 flows/s (100k batch) and 26,208 flows/s (1k batch).
   - Multiclass model: 3.31 MB; End-to-end dict latency = 25.27 ms (median) / 27.66 ms (p95); Model-only NumPy latency = 15.475 ms (median) / 17.008 ms (p95); Batch throughput = 290,663 flows/s (100k batch) and 39,116 flows/s (1k batch).
   - Text corrected: Removed 10 Gbps and edge budget claims; noted that throughput excludes flow extraction/IO, and that single-record latency is dominated by Python/pandas DataFrame instantiation.
+  - Interpretation corrected to support the pandas-overhead explanation for binary only; the script now measures RF prediction latency with `n_jobs=1` on a deep copy. The new timing could not be collected here because `.venv`, data, and model artifacts are absent.
+
+### Requested Hardening Report Follow-up (2026-11-16)
+- Updated B7 wording and diagnostic code, added measured-value-count generation, and corrected the scope of the sanity check.
+- Updated B8 to persist the first UNSW B1-settings model so repeated analysis loads the same trained estimator. The reported stable per-class values still require two runs in the project environment.
+- Updated B9 benchmark code to measure a copied Random Forest with `n_jobs=1`; the timing and final regenerated report still require the project environment and artifacts.
+- Verification is pending: `.venv\Scripts\python.exe`, `data/`, and `models/` are not present in this worktree. No dependencies were installed.
 - [ ] B10: Model comparison and report cards (LGBM, RF, Extra Trees, MLP)
 - [ ] B11: Evaluation ladder summary table and ladder.png
 

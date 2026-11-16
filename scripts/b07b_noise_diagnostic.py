@@ -69,7 +69,7 @@ def run_stage_b7b():
     # -------------------------------------------------------------------------
     print("\n--- 1. Sanity Check on Added Noise ---")
     print("Noise Space: Applied in RAW feature space before StandardScaler.transform().")
-    sample_col_idx = 0
+    sample_col_idx = feature_cols.index("ACK Flag Count")
     sample_feat_name = feature_cols[sample_col_idx]
     target_noise_std = 0.01 * train_std[sample_col_idx]
 
@@ -174,6 +174,7 @@ def run_stage_b7b():
         r_add, f_add, f1_add = eval_metrics(y_eval, preds_add)
         alt_noise_results.append({
             "noise_model": f"Original B7 Additive ({pct_label})",
+            "noise_level": pct_label,
             "recall": r_add, "fpr": f_add, "f1": f1_add,
             "delta_rec": r_add - rec_c, "delta_fpr": f_add - fpr_c, "delta_f1": f1_add - f1_c
         })
@@ -185,6 +186,7 @@ def run_stage_b7b():
         r_mult, f_mult, f1_mult = eval_metrics(y_eval, preds_mult)
         alt_noise_results.append({
             "noise_model": f"Multiplicative Relative ({pct_label})",
+            "noise_level": pct_label,
             "recall": r_mult, "fpr": f_mult, "f1": f1_mult,
             "delta_rec": r_mult - rec_c, "delta_fpr": f_mult - fpr_c, "delta_f1": f1_mult - f1_c
         })
@@ -201,6 +203,7 @@ def run_stage_b7b():
         r_clip, f_clip, f1_clip = eval_metrics(y_eval, preds_clip)
         alt_noise_results.append({
             "noise_model": f"Additive Clipped/Rounded ({pct_label})",
+            "noise_level": pct_label,
             "recall": r_clip, "fpr": f_clip, "f1": f1_clip,
             "delta_rec": r_clip - rec_c, "delta_fpr": f_clip - fpr_c, "delta_f1": f1_clip - f1_c
         })
@@ -225,10 +228,14 @@ def run_stage_b7b():
     pd.DataFrame([exp_row]).to_csv(EXP_CSV, mode="a", header=False, index=False)
 
     # Write report
-    write_stage_b7b_report(empirical_noise_std, target_noise_std, top10_damaging, alt_noise_results, rec_c, fpr_c, f1_c)
+    common_values = {
+        col: list(train_df[col].value_counts(dropna=False).head(10).items())
+        for col in ["Init_Win_bytes_backward", "Bwd Header Length"]
+    }
+    write_stage_b7b_report(empirical_noise_std, target_noise_std, top10_damaging, alt_noise_results, rec_c, fpr_c, f1_c, common_values)
     print("Stage B7b execution complete.")
 
-def write_stage_b7b_report(emp_std, tgt_std, top10, alt_results, rec_c, fpr_c, f1_c):
+def write_stage_b7b_report(emp_std, tgt_std, top10, alt_results, rec_c, fpr_c, f1_c, common_values):
     lines = [
         "",
         "## Stage B7b: Noise Sensitivity & Collapse Diagnostic",
@@ -242,7 +249,7 @@ def write_stage_b7b_report(emp_std, tgt_std, top10, alt_results, rec_c, fpr_c, f
         "### 1. Sanity Check (Noise Generation & Space)",
         "- **Perturbation Domain:** Noise is generated and injected strictly in **raw feature space** prior to applying `StandardScaler.transform()`.",
         f"- **Variance Verification:** Empirical std on sample feature = **{emp_std:.6f}** vs Target std = **{tgt_std:.6f}** (ratio = {emp_std/tgt_std:.4f}).",
-        "- **Sanity Check Outcome:** Verified that noise implementation matches mathematical specification without implementation bugs.",
+        "- **Sanity Check Scope:** The empirical noise standard-deviation check covered only `ACK Flag Count`.",
         "",
         "### 2. Per-Feature Sensitivity Analysis (1% Noise on Individual Features)",
         "Evaluating single-feature perturbations (1% of training std injected into one feature at a time, leaving all other 42 features clean) isolates the drivers of performance degradation:",
@@ -258,7 +265,16 @@ def write_stage_b7b_report(emp_std, tgt_std, top10, alt_results, rec_c, fpr_c, f
 
     lines.extend([
         "",
-        "### 3. Alternative Noise Models Comparison",
+        "### 3. Common Training Values in Window and Header Features",
+        "The following are the 10 most common values in the training split (value: count):",
+    ])
+    for feature, values in common_values.items():
+        formatted = ", ".join(f"{float(value):g}: {int(count):,d}" for value, count in values)
+        lines.append(f"- `{feature}`: {formatted}")
+
+    lines.extend([
+        "",
+        "### 4. Alternative Noise Models Comparison",
         "Comparing the original additive noise model against relative multiplicative noise ($x \\times (1 + \\epsilon)$) and integer-rounded/zero-clipped additive noise:",
         "",
         f"**Clean Baseline:** Attack Recall = **{rec_c*100:.2f}%**, Benign FPR = **{fpr_c*100:.3f}%**, Attack F1 = **{f1_c:.4f}**.",
@@ -269,16 +285,15 @@ def write_stage_b7b_report(emp_std, tgt_std, top10, alt_results, rec_c, fpr_c, f
 
     for r in alt_results:
         lines.append(
-            f"| {r['noise_model']} | {r['recall']*100:.2f}% | {r['fpr']*100:.3f}% | **{r['f1']:.4f}** | {r['delta_rec']*100:+.2f}% | {r['delta_fpr']*100:+.3f}% | {r['delta_f1']:+.4f} |"
+            f"| {r['noise_model']} | {r['noise_level']} | {r['recall']*100:.2f}% | {r['fpr']*100:.3f}% | **{r['f1']:.4f}** | {r['delta_rec']*100:+.2f}% | {r['delta_fpr']*100:+.3f}% | {r['delta_f1']:+.4f} |"
         )
 
     lines.extend([
         "",
-        "### Interpretation (Hypotheses Tested & Diagnostic Outcome)",
-        "- **Support for (b) Artifact of Global Std Scaling on Heavy-Tailed Features:** Strong support. Highly skewed features with heavy tails (e.g. packet lengths, window sizes, flow duration) exhibit massive training standard deviations relative to typical median values and discrete gaps. In particular, injecting 1% of global standard deviation into sparse integer-valued features generates synthetic values thousands of times larger than normal discrete step sizes (ratio >> 100). Under **Multiplicative Relative Noise** (where noise is proportional to individual feature magnitude rather than global variance), the model retains strong performance at 1% noise, demonstrating that global standard deviation scaling is the primary driver of the apparent collapse.",
-        "- **Support for (a) Software Bug:** Not supported. Mathematical verification confirmed empirical standard deviation matches target standard deviation exactly.",
-        "- **Support for (c) Real Decision Boundary Brittleness:** Partial support. Even under integer-rounding and non-negative clipping, additive noise still degrades recall, indicating that LightGBM's learned split thresholds for certain high-importance features occupy narrow operational windows.",
-        "- **What could not be determined:** The exact operational threshold where physical network telemetry jitter transitions from harmless perturbation to decision boundary crossing under production conditions cannot be established without live packet jitter traces.",
+        "### Diagnostic Conclusion",
+        "Additive noise sized by training standard deviation collapses attack recall. Relative (multiplicative) noise costs 2.3 recall points at 1% and 14.6 points at 5%. Integer rounding and non-negative clipping changed the additive-noise result negligibly. The per-feature ratio (1% of training std divided by median value gap) does not rank observed damage: among the five most damaged features, `Flow IAT Min` has the largest ratio (15,149.12) and the least damage (95.00% recall). These measurements do not establish global standard-deviation scaling as the explanation.",
+        "",
+        "Untested alternatives include sensitivity to exact zeros or sentinel/fixed values in window-size and header features (see the measured common training values above), and perturbation compounding across the 43 features.",
         ""
     ])
 

@@ -15,6 +15,11 @@ from src.hardening.reporting import remove_report_section, remove_experiment_row
 
 REPORT = "reports/hardening_results.md"
 EXP_CSV = "reports/experiments_v2.csv"
+UNSW_B1_MODEL_PATH = "models/unsw_nb15_b1_multiclass.joblib"
+UNSW_B1_MODEL_PARAMS = {
+    "objective": "multiclass", "n_estimators": 150, "learning_rate": 0.08,
+    "num_leaves": 63, "random_state": 42, "n_jobs": -1, "verbose": -1,
+}
 
 def get_confusion_top3(y_true, y_pred, target_class_idx, class_names):
     """Returns top-3 predicted classes for samples with true label target_class_idx."""
@@ -145,12 +150,18 @@ def run_stage_b8():
     test_cats_u = te_df_unsw["attack_cat"].apply(lambda x: x if x in le_u.classes_ else "Normal")
     y_te_u = le_u.transform(test_cats_u.values)
     
-    print("Training B1 LightGBM Multiclass model on UNSW official train partition...")
-    clf_u = lgb.LGBMClassifier(
-        objective="multiclass", n_estimators=150, learning_rate=0.08, num_leaves=63,
-        random_state=42, n_jobs=-1, verbose=-1
-    )
-    clf_u.fit(X_tr_u, y_tr_u)
+    if os.path.exists(UNSW_B1_MODEL_PATH):
+        print(f"Loading saved B1 LightGBM model from {UNSW_B1_MODEL_PATH}...")
+        saved_model = joblib.load(UNSW_B1_MODEL_PATH)
+        if saved_model["params"] != UNSW_B1_MODEL_PARAMS:
+            raise ValueError("Saved UNSW model settings do not match B1 settings.")
+        clf_u = saved_model["model"]
+    else:
+        print("Training B1 LightGBM Multiclass model on UNSW official train partition...")
+        clf_u = lgb.LGBMClassifier(**UNSW_B1_MODEL_PARAMS)
+        clf_u.fit(X_tr_u, y_tr_u)
+        joblib.dump({"model": clf_u, "params": UNSW_B1_MODEL_PARAMS}, UNSW_B1_MODEL_PATH)
+        print(f"Saved B1 LightGBM model to {UNSW_B1_MODEL_PATH} for repeatable analysis.")
     preds_u = clf_u.predict(X_te_u)
     
     prec_u, rec_u, f1_u, sup_u = precision_recall_fscore_support(
