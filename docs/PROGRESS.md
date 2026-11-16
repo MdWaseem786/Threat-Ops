@@ -35,9 +35,9 @@
 - [x] B8: Error analysis for weakest classes (CIC & UNSW)
   - Target: none set; Gate status: n/a (measurement only).
   - Column labeled "Hypotheses (not tested)".
-  - "Flagged as attack at all" column added: CIC weak classes flagged at 40.0% (Infiltration), 50.0% (Heartbleed), 85.6% (Bot), 91.3% (Web Attack), 99.6% (DoS Slowhttptest); UNSW rare classes flagged at 92.1% (Shellcode), 93.2% (Worms), 94.1% (Analysis), 95.0% (Backdoor).
+  - "Flagged as attack at all" remains documented for CIC weak classes: 40.0% (Infiltration), 50.0% (Heartbleed), 85.6% (Bot), 91.3% (Web Attack), 99.6% (DoS Slowhttptest). UNSW B8 values are superseded pending two identical runs using the saved B1 artifact.
   - Interpretations rewritten strictly matching each row's own confusion matrix; removed claims about Normal or Reconnaissance. Removed "as confirmed in time-block analysis" from Bot.
-  - Repeatability fix: the UNSW model is saved after training with B1 settings/seed 42 and loaded for subsequent B8 runs. Measurement confirmation is pending because this workspace lacks `.venv`, data, and model artifacts.
+  - Repeatability path: B1 now saves its seed-42 binary and multiclass estimators with fixed settings; B8 loads and validates the saved multiclass estimator instead of retraining. Two-run confirmation is pending because this workspace lacks `.venv`, data, and model artifacts.
 - [x] B9: Speed and size benchmark (latency, throughput, model sizes)
   - Target: none set; Gate status: n/a (measurement only).
   - Binary model: 0.31 MB; End-to-end dict latency = 15.10 ms (median) / 17.50 ms (p95); Model-only NumPy latency = 1.291 ms (median) / 1.473 ms (p95); Batch throughput = 295,026 flows/s (100k batch) and 26,208 flows/s (1k batch).
@@ -47,9 +47,10 @@
 
 ### Requested Hardening Report Follow-up (2026-11-16)
 - Updated B7 wording and diagnostic code, added measured-value-count generation, and corrected the scope of the sanity check.
-- Updated B8 to persist the first UNSW B1-settings model so repeated analysis loads the same trained estimator. The reported stable per-class values still require two runs in the project environment.
+- Updated B1 to save its UNSW models and B8 to load the B1 multiclass estimator. The B8 values still require two identical runs in the project environment before being treated as valid.
 - Updated B9 benchmark code to measure a copied Random Forest with `n_jobs=1`; the timing and final regenerated report still require the project environment and artifacts.
 - Verification is pending: `.venv\Scripts\python.exe`, `data/`, and `models/` are not present in this worktree. No dependencies were installed.
+- B5/B5b are not present in this checkout, so their evaluation code cannot yet be checked or changed to reuse B1 and frozen v1 artifacts; no missing scripts or models were synthesized.
 - [ ] B10: Model comparison and report cards (LGBM, RF, Extra Trees, MLP)
 - [ ] B11: Evaluation ladder summary table and ladder.png
 

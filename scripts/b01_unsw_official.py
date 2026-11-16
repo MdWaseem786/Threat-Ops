@@ -5,6 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import numpy as np
 import pandas as pd
+import joblib
 import lightgbm as lgb
 from sklearn.metrics import accuracy_score, precision_recall_fscore_support, confusion_matrix
 import matplotlib
@@ -34,6 +35,15 @@ REVERSED_SPLIT_NUMBERS = {
         "Shellcode": {"precision": 0.2716, "recall": 0.3742, "f1": 0.3148, "support": 1133},
         "Worms": {"precision": 0.0275, "recall": 0.1923, "f1": 0.0481, "support": 130}
     }
+}
+
+UNSW_B1_SEED = 42
+UNSW_B1_BINARY_PARAMS = {
+    "n_estimators": 150, "learning_rate": 0.08, "num_leaves": 63,
+    "random_state": UNSW_B1_SEED, "n_jobs": -1, "verbose": -1,
+}
+UNSW_B1_MULTICLASS_PARAMS = {
+    "objective": "multiclass", **UNSW_B1_BINARY_PARAMS,
 }
 
 def run_stage_b1():
@@ -66,10 +76,7 @@ def run_stage_b1():
     
     # 1. Binary Model
     print("\nTraining LightGBM Binary on Official Train Set...")
-    clf_bin = lgb.LGBMClassifier(
-        n_estimators=150, learning_rate=0.08, num_leaves=63,
-        random_state=42, n_jobs=-1, verbose=-1
-    )
+    clf_bin = lgb.LGBMClassifier(**UNSW_B1_BINARY_PARAMS)
     clf_bin.fit(X_train, y_train_bin)
     preds_bin = clf_bin.predict(X_test)
     
@@ -90,11 +97,29 @@ def run_stage_b1():
     
     # 2. Multiclass Model
     print("\nTraining LightGBM Multiclass on Official Train Set...")
-    clf_multi = lgb.LGBMClassifier(
-        objective="multiclass", n_estimators=150, learning_rate=0.08, num_leaves=63,
-        random_state=42, n_jobs=-1, verbose=-1
-    )
+    clf_multi = lgb.LGBMClassifier(**UNSW_B1_MULTICLASS_PARAMS)
     clf_multi.fit(X_train, y_train_multi)
+
+    models_dir = cfg["paths"]["models_dir"]
+    os.makedirs(models_dir, exist_ok=True)
+    shared_metadata = {
+        "feature_names": feat_names,
+        "seed": UNSW_B1_SEED,
+        "train_rows": len(train_df),
+    }
+    joblib.dump({
+        **shared_metadata,
+        "model": clf_bin,
+        "params": UNSW_B1_BINARY_PARAMS,
+        "class_names": ["Normal", "Attack"],
+    }, os.path.join(models_dir, "unsw_nb15_b1_binary.joblib"))
+    joblib.dump({
+        **shared_metadata,
+        "model": clf_multi,
+        "params": UNSW_B1_MULTICLASS_PARAMS,
+        "class_names": class_names,
+    }, os.path.join(models_dir, "unsw_nb15_b1_multiclass.joblib"))
+    print(f"Saved reusable B1 UNSW models to {models_dir}.")
     preds_multi = clf_multi.predict(X_test)
     
     multi_acc = accuracy_score(y_test_multi, preds_multi)

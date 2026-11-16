@@ -7,7 +7,6 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.metrics import classification_report, confusion_matrix, precision_recall_fscore_support
-import lightgbm as lgb
 
 from src.config import load_config
 from src.hardening.unsw import load_and_clean_unsw_official, prepare_unsw_matrices
@@ -150,18 +149,22 @@ def run_stage_b8():
     test_cats_u = te_df_unsw["attack_cat"].apply(lambda x: x if x in le_u.classes_ else "Normal")
     y_te_u = le_u.transform(test_cats_u.values)
     
-    if os.path.exists(UNSW_B1_MODEL_PATH):
-        print(f"Loading saved B1 LightGBM model from {UNSW_B1_MODEL_PATH}...")
-        saved_model = joblib.load(UNSW_B1_MODEL_PATH)
-        if saved_model["params"] != UNSW_B1_MODEL_PARAMS:
-            raise ValueError("Saved UNSW model settings do not match B1 settings.")
-        clf_u = saved_model["model"]
-    else:
-        print("Training B1 LightGBM Multiclass model on UNSW official train partition...")
-        clf_u = lgb.LGBMClassifier(**UNSW_B1_MODEL_PARAMS)
-        clf_u.fit(X_tr_u, y_tr_u)
-        joblib.dump({"model": clf_u, "params": UNSW_B1_MODEL_PARAMS}, UNSW_B1_MODEL_PATH)
-        print(f"Saved B1 LightGBM model to {UNSW_B1_MODEL_PATH} for repeatable analysis.")
+    if not os.path.exists(UNSW_B1_MODEL_PATH):
+        raise FileNotFoundError(
+            f"Missing {UNSW_B1_MODEL_PATH}; run scripts/b01_unsw_official.py once to train and save the B1 model."
+        )
+    print(f"Loading saved B1 LightGBM model from {UNSW_B1_MODEL_PATH}...")
+    saved_model = joblib.load(UNSW_B1_MODEL_PATH)
+    if (
+        saved_model.get("params") != UNSW_B1_MODEL_PARAMS
+        or saved_model.get("seed") != 42
+        or saved_model.get("feature_names") != feat_names_u
+        or saved_model.get("class_names") != classes_u
+        or saved_model.get("train_rows") != len(tr_df_unsw)
+        or "model" not in saved_model
+    ):
+        raise ValueError("Saved UNSW model does not match the B1 settings and training data.")
+    clf_u = saved_model["model"]
     preds_u = clf_u.predict(X_te_u)
     
     prec_u, rec_u, f1_u, sup_u = precision_recall_fscore_support(

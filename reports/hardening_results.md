@@ -184,7 +184,7 @@ Identical here means identical in the selected features only.
 | **B7: Robustness (Additive Noise)** | Attack Recall = **14.47%** (1% std); Recall = **4.49%** (10% std) | none set | n/a (measurement only) |
 | **B7b: Noise Diagnostic (Multiplicative)** | Attack Recall = **97.64%** (1% noise); Recall = **85.33%** (5% noise) | none set | n/a (measurement only) |
 | **B8: Error Analysis (CIC-IDS2017)** | Infiltration (F1: 0.5714, 40% flagged), Heartbleed (F1: 0.6667, 50% flagged), Bot (F1: 0.7764, 85.6% flagged) | none set | n/a (measurement only) |
-| **B8: Error Analysis (UNSW-NB15)** | Analysis (F1: 0.0221, 94.1% flagged), Backdoor (F1: 0.0320, 95.0% flagged), Worms (F1: 0.1115, 93.2% flagged) | none set | n/a (measurement only) |
+| **B8: Error Analysis (UNSW-NB15)** | Pending two identical runs using the saved B1 model; prior results superseded | none set | n/a (measurement only) |
 | **B9: Binary Batch Throughput** | **295,026 flows/s** (100k batch); 26,208 flows/s (1k batch) | none set | n/a (measurement only) |
 | **B9: Model-Only Single Latency** | Binary: **1.291 ms** median; Multiclass: **15.475 ms** median | none set | n/a (measurement only) |
 
@@ -323,14 +323,7 @@ Error analysis was conducted on the weakest detection classes for both benchmark
 | **Web Attack** | 0.9467 | 91.3% | 321 | **91.3%** (293/321) | • **Web Attack**: 293 (91.3%)<br>• **BENIGN**: 28 (8.7%) | Feature limitation hypothesis: Web attacks (XSS, SQLi, Brute Force) consist of few short flows whose statistical flow aggregates may overlap with HTTP web browsing; HTTP header feature extraction might improve detection. |
 
 ### 2. UNSW-NB15 Rare Class Analysis
-- **Global Top-5 Predictive Features:** `sbytes` (8336), `smean` (7567), `sload` (5950), `ct_srv_src` (5254), `ct_src_ltm` (4892)
-
-| Class | F1-Score | Recall | Test Support | Flagged as Attack at All | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Analysis** | 0.0221 | 3.0% | 677 | **94.1%** (637/677) | • **Fuzzers**: 209 (30.9%)<br>• **Exploits**: 179 (26.4%)<br>• **DoS**: 123 (18.2%) | Behavioral overlap hypothesis: Analysis probes share port-probing and payload characteristics with Exploits, Fuzzers, and DoS attack patterns. |
-| **Backdoor** | 0.0320 | 6.2% | 583 | **95.0%** (554/583) | • **Fuzzers**: 205 (35.2%)<br>• **Exploits**: 144 (24.7%)<br>• **DoS**: 99 (17.0%) | Behavioral overlap hypothesis: Remote access backdoors share flow duration and payload volume statistics with Exploits, Fuzzers, and DoS attacks. |
-| **Shellcode** | 0.2231 | 35.7% | 378 | **92.1%** (348/378) | • **Shellcode**: 135 (35.7%)<br>• **Fuzzers**: 76 (20.1%)<br>• **Reconnaissance**: 45 (11.9%) | Feature limitation hypothesis: Small binary payload bursts are frequently confused with Exploits and Fuzzers; payload size and TCP round-trip statistics might better separate them. |
-| **Worms** | 0.1115 | 36.4% | 44 | **93.2%** (41/44) | • **Exploits**: 21 (47.7%)<br>• **Worms**: 16 (36.4%)<br>• **Normal**: 3 (6.8%) | Data limit hypothesis: Extreme sample scarcity (44 test flows) and behavioral similarity with scanning vectors lead to frequent confusion with Exploits. |
+Values from both previous UNSW B8 runs are superseded because the script retrained the estimator on each run. The replacement analysis will load the B1 model artifact and will be reported after two runs produce identical results.
 
 > [!NOTE]
 > ### Hypotheses (not tested)
