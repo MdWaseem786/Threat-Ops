@@ -256,54 +256,6 @@ These calculations assume the benign FPR measured on CIC-IDS2017 lab traffic car
 > - **Feature Zeroing (Dropout):** Zeroing 10% of features cost 2.4 F1 points on average (mean F1: 0.9743 vs 0.9985 clean) and 6.4 F1 points at worst (min F1: 0.9349).
 > - **Multiplicative Shifts:** Uniform +20% / -20% scale shifts cost 30.7 and 72.6 points of recall (recall dropped to 69.26% and 27.34% respectively).
 
-## Stage B7b: Noise Sensitivity & Collapse Diagnostic
-
-### Diagnostic Purpose
-Investigates whether the collapse in attack recall observed in Stage B7 under Gaussian noise is:
-- **(a) A software bug** in noise generation or feature indexing.
-- **(b) An artifact of global standard deviation scaling** applied to heavy-tailed, sparse, or integer-valued flow features.
-- **(c) Real model brittleness** reflecting razor-thin decision boundaries in the trained tree ensemble.
-
-### 1. Sanity Check (Noise Generation & Space)
-- **Perturbation Domain:** Noise is generated and injected strictly in **raw feature space** prior to applying `StandardScaler.transform()`.
-- **Variance Verification:** Empirical std on sample feature = **0.004654** vs Target std = **0.004638** (ratio = 1.0036).
-- **Sanity Check Outcome:** Verified that noise implementation matches mathematical specification without implementation bugs.
-
-### 2. Per-Feature Sensitivity Analysis (1% Noise on Individual Features)
-Evaluating single-feature perturbations (1% of training std injected into one feature at a time, leaving all other 42 features clean) isolates the drivers of performance degradation:
-
-| Feature | Attack Recall | Benign FPR | Attack F1 | Raw Train Std | Median | Share of Zeros | Distinct Values | Integer? | Ratio (1% Std / Med Gap) |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `Init_Win_bytes_backward` | **66.50%** | 0.125% | **0.7979** | 8,960.51 | 0.0 | 8.1% | 11,461 | True | 89.61 |
-| `Bwd Header Length` | **78.43%** | 0.160% | **0.8779** | 1,655,943.69 | 40.0 | 12.3% | 3,376 | True | 2,069.93 |
-| `Init_Win_bytes_forward` | **93.91%** | 0.186% | **0.9671** | 14,642.03 | 251.0 | 3.2% | 10,731 | True | 146.42 |
-| `Max Packet Length` | **94.95%** | 0.256% | **0.9721** | 2,127.72 | 103.0 | 11.1% | 5,446 | True | 21.28 |
-| `Flow IAT Min` | **95.00%** | 0.109% | **0.9735** | 3,029,824.20 | 4.0 | 2.9% | 109,109 | True | 15,149.12 |
-| `Average Packet Size` | **97.03%** | 0.238% | **0.9830** | 346.63 | 81.2 | 11.1% | 149,716 | False | 728.09 |
-| `min_seg_size_forward` | **98.22%** | 0.110% | **0.9902** | 1,107,330.13 | 20.0 | 0.1% | 27 | True | 2,768.33 |
-| `Fwd IAT Mean` | **99.57%** | 0.155% | **0.9966** | 10,072,183.07 | 49.0 | 24.8% | 524,501 | False | 23,355.79 |
-| `Fwd IAT Min` | **99.59%** | 0.288% | **0.9957** | 9,116,745.53 | 3.0 | 26.0% | 86,306 | True | 30,389.15 |
-| `Active Min` | **99.68%** | 0.158% | **0.9971** | 615,065.60 | 0.0 | 77.6% | 135,411 | True | 2,050.22 |
-
-### 3. Alternative Noise Models Comparison
-Comparing the original additive noise model against relative multiplicative noise ($x \times (1 + \epsilon)$) and integer-rounded/zero-clipped additive noise:
-
-**Clean Baseline:** Attack Recall = **99.95%**, Benign FPR = **0.157%**, Attack F1 = **0.9985**.
-
-| Noise Model | Noise Level | Attack Recall | Benign FPR | Attack F1 | Delta Recall | Delta FPR | Delta F1 |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Original B7 Additive (1%) | 14.47% | 3.060% | **0.2426** | -85.48% | +2.903% | -0.7559 |
-| Multiplicative Relative (1%) | 97.64% | 0.143% | **0.9870** | -2.30% | -0.014% | -0.0115 |
-| Additive Clipped/Rounded (1%) | 14.48% | 3.059% | **0.2427** | -85.47% | +2.902% | -0.7558 |
-| Original B7 Additive (5%) | 5.36% | 3.785% | **0.0964** | -94.58% | +3.628% | -0.9021 |
-| Multiplicative Relative (5%) | 85.33% | 0.149% | **0.9197** | -14.61% | -0.008% | -0.0788 |
-| Additive Clipped/Rounded (5%) | 5.37% | 3.785% | **0.0965** | -94.58% | +3.628% | -0.9020 |
-
-### Diagnostic Conclusion
-Additive noise sized by training standard deviation collapses attack recall. Relative (multiplicative) noise costs 2.3 recall points at 1% and 14.6 points at 5%. Integer rounding and non-negative clipping did not materially change the additive-noise result. The per-feature ratio (1% of training std divided by median value gap) does not rank observed damage: among the five most damaged features, `Flow IAT Min` has the largest ratio (15,149.12) and the least damage (95.00% recall). These measurements do not establish global standard-deviation scaling as the explanation.
-
-Untested alternatives include sensitivity to exact zeros or sentinel/fixed values in window-size and header features, and perturbation compounding across the 43 features. The 10 most common training values for `Init_Win_bytes_backward` and `Bwd Header Length` are emitted into this section by `scripts/b07b_noise_diagnostic.py` when B7b is rerun.
-
 ## Stage B8: Comprehensive Error Analysis & Root-Cause Attribution
 
 ### Overview
@@ -323,29 +275,69 @@ Error analysis was conducted on the weakest detection classes for both benchmark
 | **Web Attack** | 0.9467 | 91.3% | 321 | **91.3%** (293/321) | • **Web Attack**: 293 (91.3%)<br>• **BENIGN**: 28 (8.7%) | Feature limitation hypothesis: Web attacks (XSS, SQLi, Brute Force) consist of few short flows whose statistical flow aggregates may overlap with HTTP web browsing; HTTP header feature extraction might improve detection. |
 
 ### 2. UNSW-NB15 Rare Class Analysis
-Values from both previous UNSW B8 runs are superseded because the script retrained the estimator on each run. The replacement analysis will load the B1 model artifact and will be reported after two runs produce identical results.
+- **Global Top-5 Predictive Features:** `sbytes` (8336), `smean` (7567), `sload` (5950), `ct_srv_src` (5254), `ct_src_ltm` (4892)
+
+| Class | F1-Score | Recall | Test Support | Flagged as Attack at All | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Analysis** | 0.0221 | 3.0% | 677 | **94.1%** (637/677) | • **Fuzzers**: 209 (30.9%)<br>• **Exploits**: 179 (26.4%)<br>• **DoS**: 123 (18.2%) | Behavioral overlap hypothesis: Analysis probes share port-probing and payload characteristics with Exploits, Fuzzers, and DoS attack patterns. |
+| **Backdoor** | 0.0320 | 6.2% | 583 | **95.0%** (554/583) | • **Fuzzers**: 205 (35.2%)<br>• **Exploits**: 144 (24.7%)<br>• **DoS**: 99 (17.0%) | Behavioral overlap hypothesis: Remote access backdoors share flow duration and payload volume statistics with Exploits, Fuzzers, and DoS attacks. |
+| **Shellcode** | 0.2231 | 35.7% | 378 | **92.1%** (348/378) | • **Shellcode**: 135 (35.7%)<br>• **Fuzzers**: 76 (20.1%)<br>• **Reconnaissance**: 45 (11.9%) | Feature limitation hypothesis: Small binary payload bursts are frequently confused with Exploits and Fuzzers; payload size and TCP round-trip statistics might better separate them. |
+| **Worms** | 0.1115 | 36.4% | 44 | **93.2%** (41/44) | • **Exploits**: 21 (47.7%)<br>• **Worms**: 16 (36.4%)<br>• **Normal**: 3 (6.8%) | Data limit hypothesis: Extreme sample scarcity (44 test flows) and behavioral similarity with scanning vectors lead to frequent confusion with Exploits. |
 
 > [!NOTE]
 > ### Hypotheses (not tested)
 > 1. *Sample scarcity hypothesis:* Classes with fewer than 100 instances (`Heartbleed`, `Infiltration`, `Worms`) may lack the statistical density required to form isolated decision regions without severe overfitting.
 > 2. *Transport-layer overlap hypothesis:* Low-rate attacks (`Bot`, `DoS Slowhttptest`, `Backdoor`) may mimic normal HTTP/TCP handshake cadence, rendering pure flow-duration and packet-length statistics insufficient without payload introspection.
 
-## Stage B9: Inference Latency, Throughput & Model Size Benchmark
+## Stage B7b: Noise Sensitivity & Collapse Diagnostic
 
-### Hardware & Benchmark Configuration
-- **CPU Processor:** `Intel64 Family 6 Model 170 Stepping 4, GenuineIntel`
-- **Logical Threads Available:** `14`
-- **Single-Record Evaluation:** End-to-end latency measured over 2,000 repeated invocations through `detect.predict()` (dict ingestion, feature alignment, StandardScaler, and classification) compared directly with model-only evaluation (StandardScaler and predict on a pre-allocated NumPy row).
-- **Batch Throughput Evaluation:** Records processed per second across batch sizes of 1,000 and 100,000 network flows in memory.
+### Diagnostic Purpose
+Investigates whether the collapse in attack recall observed in Stage B7 under Gaussian noise is:
+- **(a) A software bug** in noise generation or feature indexing.
+- **(b) An artifact of global standard deviation scaling** applied to heavy-tailed, sparse, or integer-valued flow features.
+- **(c) Real model brittleness** reflecting razor-thin decision boundaries in the trained tree ensemble.
 
-### Benchmark Results
-| Model Artifact | File Size | End-to-End Dict Latency (Median / p95) | Model-Only NumPy Latency (Median / p95) | Throughput (Batch 1k) | Throughput (Batch 100k) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `cic_ids2017_binary_model.joblib` | **0.31 MB** (320,185 bytes) | **15.10 ms** / 17.50 ms | **1.291 ms** / 1.473 ms | **26,208 flows/s** | **295,026 flows/s** |
-| `cic_ids2017_best_model.joblib` | **3.31 MB** (3,468,827 bytes) | **25.27 ms** / 27.66 ms | **15.475 ms** / 17.008 ms | **39,116 flows/s** | **290,663 flows/s** |
+### 1. Sanity Check (Noise Generation & Space)
+- **Perturbation Domain:** Noise is generated and injected strictly in **raw feature space** prior to applying `StandardScaler.transform()`.
+- **Variance Verification:** Empirical std on sample feature = **0.004654** vs Target std = **0.004638** (ratio = 1.0036).
+- **Sanity Check Scope:** The empirical noise standard-deviation check covered only `ACK Flag Count`.
 
-> [!NOTE]
-> **Operational Throughput & Latency Analysis:**
-> - **Inference Scope:** Measured throughput figures reflect in-memory matrix transformation and model prediction only; they exclude live network packet capture, flow aggregation/extraction, and socket/disk I/O.
-> - **Single-Record Overhead Analysis:** For the binary model, the model-only vs end-to-end split supports a pandas/Python overhead explanation (1.29 ms vs 15.1 ms). For multiclass Random Forest, it does not explain most of the total: model-only takes 15.5 ms of 25.3 ms end-to-end. A separate single-row RF prediction timing with `n_jobs=1` on a copy of the model is being measured by the benchmark script.
-> - Timings are one run on one machine and varied between runs: binary end-to-end latency was 31.4 ms earlier and 15.1 ms later; 100k-batch throughput was 241,701 vs 295,026 flows/s.
+### 2. Per-Feature Sensitivity Analysis (1% Noise on Individual Features)
+Evaluating single-feature perturbations (1% of training std injected into one feature at a time, leaving all other 42 features clean) isolates the drivers of performance degradation:
+
+| Feature | Attack Recall | Benign FPR | Attack F1 | Raw Train Std | Median | Share of Zeros | Distinct Values | Integer? | Ratio (1% Std / Med Gap) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `Init_Win_bytes_backward` | **66.50%** | 0.125% | **0.7979** | 8,960.51 | 0.0 | 8.1% | 11,461 | True | 89.61 |
+| `Bwd Header Length` | **78.43%** | 0.160% | **0.8779** | 1,655,943.69 | 40.0 | 12.3% | 3,376 | True | 2,069.93 |
+| `Init_Win_bytes_forward` | **93.91%** | 0.186% | **0.9671** | 14,642.03 | 251.0 | 3.2% | 10,731 | True | 146.42 |
+| `Max Packet Length` | **94.95%** | 0.256% | **0.9721** | 2,127.72 | 103.0 | 11.1% | 5,446 | True | 21.28 |
+| `Flow IAT Min` | **95.00%** | 0.109% | **0.9735** | 3,029,824.20 | 4.0 | 2.9% | 109,109 | True | 15,149.12 |
+| `Average Packet Size` | **97.03%** | 0.238% | **0.9830** | 346.63 | 81.2 | 11.1% | 149,716 | False | 728.09 |
+| `min_seg_size_forward` | **98.22%** | 0.110% | **0.9902** | 1,107,330.13 | 20.0 | 0.1% | 27 | True | 2,768.33 |
+| `Fwd IAT Mean` | **99.57%** | 0.155% | **0.9966** | 10,072,183.07 | 49.0 | 24.8% | 524,501 | False | 23,355.79 |
+| `Fwd IAT Min` | **99.59%** | 0.288% | **0.9957** | 9,116,745.53 | 3.0 | 26.0% | 86,306 | True | 30,389.15 |
+| `Active Min` | **99.68%** | 0.158% | **0.9971** | 615,065.60 | 0.0 | 77.6% | 135,411 | True | 2,050.22 |
+
+### 3. Common Training Values in Window and Header Features
+The following are the 10 most common values in the training split (value: count):
+- `Init_Win_bytes_backward`: -1: 835,759, 0: 141,325, 235: 123,887, 229: 72,661, 256: 29,803, 31: 13,086, 33304: 12,864, 60: 12,367, 29200: 11,188, 65535: 10,503
+- `Bwd Header Length`: 20: 266,720, 40: 247,153, 0: 215,917, 32: 199,915, 64: 196,320, 200: 63,101, 232: 41,775, 112: 35,553, 80: 35,321, 168: 30,652
+
+### 4. Alternative Noise Models Comparison
+Comparing the original additive noise model against relative multiplicative noise ($x \times (1 + \epsilon)$) and integer-rounded/zero-clipped additive noise:
+
+**Clean Baseline:** Attack Recall = **99.95%**, Benign FPR = **0.157%**, Attack F1 = **0.9985**.
+
+| Noise Model | Noise Level | Attack Recall | Benign FPR | Attack F1 | Delta Recall | Delta FPR | Delta F1 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Original B7 Additive (1%) | 1% | 14.47% | 3.060% | **0.2426** | -85.48% | +2.903% | -0.7559 |
+| Multiplicative Relative (1%) | 1% | 97.64% | 0.143% | **0.9870** | -2.30% | -0.014% | -0.0115 |
+| Additive Clipped/Rounded (1%) | 1% | 14.48% | 3.059% | **0.2427** | -85.47% | +2.902% | -0.7558 |
+| Original B7 Additive (5%) | 5% | 5.36% | 3.785% | **0.0964** | -94.58% | +3.628% | -0.9021 |
+| Multiplicative Relative (5%) | 5% | 85.33% | 0.149% | **0.9197** | -14.61% | -0.008% | -0.0788 |
+| Additive Clipped/Rounded (5%) | 5% | 5.37% | 3.785% | **0.0965** | -94.58% | +3.628% | -0.9020 |
+
+### Diagnostic Conclusion
+Additive noise sized by training standard deviation collapses attack recall. Relative (multiplicative) noise costs 2.3 recall points at 1% and 14.6 points at 5%. Integer rounding and non-negative clipping changed the additive-noise result negligibly. The per-feature ratio (1% of training std divided by median value gap) does not rank observed damage: among the five most damaged features, `Flow IAT Min` has the largest ratio (15,149.12) and the least damage (95.00% recall). These measurements do not establish global standard-deviation scaling as the explanation.
+
+Untested alternatives include sensitivity to exact zeros or sentinel/fixed values in window-size and header features (see the measured common training values above), and perturbation compounding across the 43 features.

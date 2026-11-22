@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 
 from src.config import load_config
 from src.evaluate import plot_confusion_matrix
+from src.hardening.reporting import replace_report_section, remove_experiment_rows
 from src.hardening.unsw import load_and_clean_unsw_official, prepare_unsw_matrices
 
 REVERSED_SPLIT_NUMBERS = {
@@ -150,6 +151,7 @@ def run_stage_b1():
         "multiclass_macro_f1": f"{macro_f1:.4f}"
     }
     df_exp = pd.DataFrame([exp_row])
+    remove_experiment_rows(exp_csv, "B1")
     if os.path.exists(exp_csv):
         df_exp.to_csv(exp_csv, mode="a", header=False, index=False)
     else:
@@ -158,11 +160,8 @@ def run_stage_b1():
     # 4. Generate Stage B1 section in reports/hardening_results.md
     write_stage_b1_report(bin_acc, prec_bin[0], rec_bin[0], f1_bin[0], benign_fpr, macro_f1, class_names, prec_m, rec_m, f1_m, sup_m)
 
-def write_stage_b1_report(bin_acc, prec, rec, f1, fpr, macro_f1, class_names, prec_m, rec_m, f1_m, sup_m):
-    report_path = "reports/hardening_results.md"
+def write_stage_b1_report(bin_acc, prec, rec, f1, fpr, macro_f1, class_names, prec_m, rec_m, f1_m, sup_m, report_path: str = "reports/hardening_results.md"):
     lines = [
-        "# ThreatOps Phase B: Hardening Results & Evaluation Ladder",
-        "",
         "## Stage B1: UNSW-NB15 Official Benchmark Split vs. Reversed Split",
         "",
         "### Overview & Motivation",
@@ -209,9 +208,9 @@ def write_stage_b1_report(bin_acc, prec, rec, f1, fpr, macro_f1, class_names, pr
         ""
     ])
     
-    with open(report_path, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines))
-    print(f"Saved Stage B1 report to {report_path}")
+    section_text = "\n".join(lines)
+    replace_report_section(report_path, "## Stage B1", section_text)
+    print(f"Saved Stage B1 report section to {report_path}")
 
 if __name__ == "__main__":
     run_stage_b1()

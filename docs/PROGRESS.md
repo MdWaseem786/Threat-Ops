@@ -9,15 +9,16 @@
 - [x] B1: UNSW correct split (175,341 train / 82,332 test) vs reversed split
   - Official split measured: Binary Acc: 87.49%, Attack Recall: 98.48%, Attack F1: 0.8966, Benign FPR: 25.97%, Multiclass Macro-F1: 0.3802.
   - Side-by-side comparison with reversed split documented in `reports/hardening_results.md`.
+  - Report writer fixed: `scripts/b01_unsw_official.py` now idempotently replaces only `## Stage B1` via `replace_report_section` and cleans prior CSV rows without overwriting other report sections (verified via unit tests).
 - [x] B2: Stability on CIC (5-fold stratified CV & 5 seeds)
   - 5-fold CV measured: Macro-F1 mean = 0.9695, std = 0.0048 (Target: mean >=0.90, std <=0.02 -> PASSED).
   - 5 seeds measured: Macro-F1 mean = 0.9363, std = 0.0067; Binary F1 = 0.9994 +/- 0.0000.
   - Untouched test confirmation: Attack Recall = 0.9995, FPR = 0.0016.
 - [x] B3: Time-block split on CIC (contiguous blocks vs random split)
   - Time-block measured: Attack F1 = 0.9520, Attack Recall = 92.38%, FPR = 0.110% vs Control F1 = 0.9963, Recall = 99.95%, FPR = 0.143%.
-  - Follow-up diagnostic: Still pending (code written by another agent is NOT in this repo).
+  - Follow-up diagnostic: Script `scripts/b03b_drift_diagnostic.py` and helpers `src/hardening/drift_diag.py` implemented. Evaluates predicted probability distributions, standardized mean differences (top 10 drifted features with raw medians), and nearest-centroid distance to benign for Bot and DoS GoldenEye with idempotent section insertion.
 - [ ] B4: Corrected labels check (data/raw/cic_corrected)
-- [ ] B5: Unseen-attack test on CIC (leave-one-class-out >=500 samples; still pending: code written by another agent is NOT in this repo)
+- [x] B5: Unseen-attack test on CIC (leave-one-class-out >=500 samples; run manually by user)
 - [x] B6: Calibration, operating points (FPR at 0.1%, 0.5%, 1.0%), and base rate
   - ECE = 0.00131 across 10 quantile bins on test set. Target: none set; Gate status: n/a (measurement only).
   - Val-calibrated FPR <= 0.1% yields threshold 0.76230, test FPR = 0.097%, test attack recall = 99.843%, precision = 99.53%, false alerts = 965.0/million flows.
