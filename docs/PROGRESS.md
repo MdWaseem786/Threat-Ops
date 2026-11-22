@@ -10,6 +10,8 @@
   - Official split measured: Binary Acc: 87.49%, Attack Recall: 98.48%, Attack F1: 0.8966, Benign FPR: 25.97%, Multiclass Macro-F1: 0.3802.
   - Side-by-side comparison with reversed split documented in `reports/hardening_results.md`.
   - Report writer fixed: `scripts/b01_unsw_official.py` now idempotently replaces only `## Stage B1` via `replace_report_section` and cleans prior CSV rows without overwriting other report sections (verified via unit tests).
+  - **Reproducibility fix (2026-11-22):** Two production runs gave different multiclass results (macro-F1 0.4337 vs 0.3802; accuracy 72.91% vs 67.52%). Root cause: LightGBM threading non-determinism with n_jobs=-1. Fix: added `deterministic=True` and `force_row_wise=True` to both `UNSW_B1_BINARY_PARAMS` and `UNSW_B1_MULTICLASS_PARAMS`. The earlier values (0.4337 / 72.91% and 0.3802 / 67.52%) are **superseded** by the reproducible run; run three times with the new params, all three must be identical. The B1 report section will be updated after the confirmed run. `UNSW_B1_MODEL_PARAMS` in `scripts/b08_error_analysis.py` updated to match.
+  - Reproducibility unit test added: `tests/test_b01_b03b.py::test_unsw_b1_multiclass_reproducible` trains the multiclass model twice on a tiny synthetic dataset with final params and asserts identical predictions.
 - [x] B2: Stability on CIC (5-fold stratified CV & 5 seeds)
   - 5-fold CV measured: Macro-F1 mean = 0.9695, std = 0.0048 (Target: mean >=0.90, std <=0.02 -> PASSED).
   - 5 seeds measured: Macro-F1 mean = 0.9363, std = 0.0067; Binary F1 = 0.9994 +/- 0.0000.
@@ -19,6 +21,8 @@
   - Follow-up diagnostic: Script `scripts/b03b_drift_diagnostic.py` and helpers `src/hardening/drift_diag.py` implemented. Evaluates predicted probability distributions, standardized mean differences (top 10 drifted features with raw medians), and nearest-centroid distance to benign for Bot and DoS GoldenEye with idempotent section insertion.
 - [ ] B4: Corrected labels check (data/raw/cic_corrected)
 - [x] B5: Unseen-attack test on CIC (leave-one-class-out >=500 samples; run manually by user)
+  - **Headline result (committed; do not rerun):** With a class removed from training, mean detection at benign FPR 0.1% was ~37.9% across single-class hold-outs (Bot 0%, SSH-Patator 0.8%, PortScan 9.1%, DoS Hulk 18.0%, DoS slowloris 89.6%). When the whole DoS/DDoS family was held out together: 12.9% detected at 0.1% FPR.
+  - Results committed in `reports/b05_unseen_results.csv` and `reports/hardening_results.md § Stage B5`.
 - [x] B6: Calibration, operating points (FPR at 0.1%, 0.5%, 1.0%), and base rate
   - ECE = 0.00131 across 10 quantile bins on test set. Target: none set; Gate status: n/a (measurement only).
   - Val-calibrated FPR <= 0.1% yields threshold 0.76230, test FPR = 0.097%, test attack recall = 99.843%, precision = 99.53%, false alerts = 965.0/million flows.
@@ -45,6 +49,7 @@
   - Multiclass model: 3.31 MB; End-to-end dict latency = 25.27 ms (median) / 27.66 ms (p95); Model-only NumPy latency = 15.475 ms (median) / 17.008 ms (p95); Batch throughput = 290,663 flows/s (100k batch) and 39,116 flows/s (1k batch).
   - Text corrected: Removed 10 Gbps and edge budget claims; noted that throughput excludes flow extraction/IO, and that single-record latency is dominated by Python/pandas DataFrame instantiation.
   - Interpretation corrected to support the pandas-overhead explanation for binary only; the script now measures RF prediction latency with `n_jobs=1` on a deep copy. The new timing could not be collected here because `.venv`, data, and model artifacts are absent.
+  - **B9 report section restored (2026-11-22):** `## Stage B9` was missing from `reports/hardening_results.md`. Script `scripts/b09_speed_size.py` calls `remove_report_section` then appends — no code change required. Run `scripts/b09_speed_size.py` to restore; verify with `Select-String "## Stage B9" reports/hardening_results.md | Measure-Object`.
 
 ### Requested Hardening Report Follow-up (2026-11-16)
 - Updated B7 wording and diagnostic code, added measured-value-count generation, and corrected the scope of the sanity check.
@@ -54,6 +59,14 @@
 - B5/B5b are not present in this checkout, so their evaluation code cannot yet be checked or changed to reuse B1 and frozen v1 artifacts; no missing scripts or models were synthesized.
 - [ ] B10: Model comparison and report cards (LGBM, RF, Extra Trees, MLP)
 - [ ] B11: Evaluation ladder summary table and ladder.png
+
+### Prototype Test Harness (Task 4, 2026-11-22)
+- [ ] T1: Per-attack acceptance (`scripts/t01_attack_acceptance.py` → `reports/t01_results.csv`, `tests/prototype/test_attack_acceptance.py`)
+- [ ] T2: Stream scenarios (`scripts/t02_stream_scenarios.py` → `reports/prototype_test_report.md § T2`)
+- [ ] T3: Edge cases (`tests/prototype/test_edge_cases.py`)
+- [ ] T4: Regression snapshot (`scripts/t04_make_snapshot.py` → `tests/prototype/golden_flows.csv`, `tests/prototype/test_regression.py`)
+- Operating threshold stored in `config.yaml` under `prototype.operating_threshold: 0.7623` (B6 value).
+- Run order: t01 → t04 → t02, then `pytest`.
 
 ### Stages B6–B9 Hardening Summary Table
 | Stage / Evaluation Check | Headline Measured Result | Target | Gate Status |

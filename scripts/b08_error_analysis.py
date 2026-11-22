@@ -18,6 +18,7 @@ UNSW_B1_MODEL_PATH = "models/unsw_nb15_b1_multiclass.joblib"
 UNSW_B1_MODEL_PARAMS = {
     "objective": "multiclass", "n_estimators": 150, "learning_rate": 0.08,
     "num_leaves": 63, "random_state": 42, "n_jobs": -1, "verbose": -1,
+    "deterministic": True, "force_row_wise": True,
 }
 
 def get_confusion_top3(y_true, y_pred, target_class_idx, class_names):

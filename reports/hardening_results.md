@@ -174,6 +174,52 @@ Identical here means identical in the selected features only.
 - reports/figures/b03_random_control_binary_cm.png
 - reports/figures/b03_random_control_multiclass_cm.png
 
+## Stage B3 follow-up: Drift Diagnostic for Weak Classes (Bot & DoS GoldenEye)
+
+### Overview & Motivation
+In Stage B3 contiguous time-block split evaluation on CIC-IDS2017, the binary LightGBM detector experienced substantial detection dropoffs on two specific attack classes compared to the random-split control:
+- **Bot:** Flagged share dropped from 96.92% (control) to 0.00% (time-block).
+- **DoS GoldenEye:** Flagged share dropped from 100.00% (control) to 72.98% (time-block).
+
+This follow-up diagnostic investigates feature distribution drift, predicted attack probability profiles, and nearest-centroid proximity in scaled feature space to examine why detection degraded under the contiguous time split.
+
+### Predicted Attack Probability Distribution & Centroid Proximity
+| Class | Train Flows | Test Flows | Prob Min | Prob 25% | Prob Median | Prob 75% | Prob Max | Flagged Share (>0.5) | Closer to Benign Centroid |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Bot | 1,505 | 316 | 0.0884 | 0.2065 | 0.2610 | 0.3061 | 0.3982 | 0.00% | 100.00% |
+| DoS GoldenEye | 1,122 | 5,362 | 0.0022 | 0.0519 | 0.9996 | 1.0000 | 1.0000 | 72.98% | 26.86% |
+
+### Top 10 Drifted Features by Standardized Mean Difference: Bot
+| Rank | Feature | SMD ((Test - Train) / s_pooled) | Train Median (raw) | Test Median (raw) |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `Fwd IAT Min` | +6.0145 | 4.0000 | 500628.5000 |
+| 2 | `Bwd IAT Min` | +6.0139 | 1.0000 | 500602.5000 |
+| 3 | `min_seg_size_forward` | +5.7265 | 20.0000 | 28.0000 |
+| 4 | `Fwd IAT Mean` | +2.7828 | 4707.5601 | 506187.2500 |
+| 5 | `Bwd IAT Mean` | +2.4066 | 3152.1082 | 506171.0000 |
+| 6 | `Flow IAT Mean` | +2.1042 | 1939.6721 | 202604.5000 |
+| 7 | `Flow IAT Std` | +2.0051 | 12221.3223 | 276689.8125 |
+| 8 | `Flow IAT Max` | +1.7213 | 60059.0000 | 511375.5000 |
+| 9 | `Bwd IAT Max` | +1.7085 | 60059.0000 | 511904.5000 |
+| 10 | `Bwd Packet Length Min` | +1.0784 | 6.0000 | 6.0000 |
+
+### Top 10 Drifted Features by Standardized Mean Difference: DoS GoldenEye
+| Rank | Feature | SMD ((Test - Train) / s_pooled) | Train Median (raw) | Test Median (raw) |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `Fwd IAT Std` | -1.5776 | 3957977.0000 | 2140109.7500 |
+| 2 | `Bwd IAT Max` | -1.4656 | 10900000.0000 | 5498421.0000 |
+| 3 | `Bwd IAT Std` | -1.3729 | 4902339.5000 | 2988512.5000 |
+| 4 | `Bwd IAT Total` | -1.2738 | 16500000.0000 | 10500000.0000 |
+| 5 | `Active Mean` | -0.9480 | 1095.5000 | 723.0000 |
+| 6 | `Active Min` | -0.9274 | 1038.0000 | 721.5000 |
+| 7 | `Active Max` | -0.9025 | 1095.5000 | 723.0000 |
+| 8 | `Bwd IAT Mean` | -0.8943 | 3706506.5000 | 2277717.0000 |
+| 9 | `Subflow Fwd Bytes` | -0.6261 | 421.0000 | 381.0000 |
+| 10 | `Bwd Header Length` | -0.5650 | 168.0000 | 168.0000 |
+
+### Interpretation (not tested)
+The diagnostic metrics quantify feature shift, prediction certainty, and benign space overlap across the contiguous split boundaries. For **Bot**, the attack probabilities on test flows collapsed entirely (0.00% flagged > 0.5), and the standardized mean difference highlights substantial shift across key flow timing and volume features between the earlier training block and the late test block. This shift, combined with small overall representation in training (1,505 flows) vs. 150k benign flows, pushed test flows into regions where they are closer to the benign baseline centroid than the training attack centroid. For **DoS GoldenEye**, 72.98% of test flows remained flagged, with probability distributions reflecting partial detection rather than total collapse; however, key packet/window metrics drifted across blocks, causing a distinct subset of flows to align closer with benign profiles. These observations suggest that temporal degradation in both classes is driven by significant distribution shift across time blocks compounded by benign overlap in weak sample regimes. However, these statistics cannot establish whether the observed drift originates from evolving attack traffic tooling, variations in background network activity across the capture days, or flow-aggregation timing artifacts without verified flow timestamps.
+
 ## Stages B6–B9 Hardening & Deployment Readiness Summary
 
 | Stage / Evaluation Check | Headline Measured Result | Target | Gate Status |
@@ -341,3 +387,72 @@ Comparing the original additive noise model against relative multiplicative nois
 Additive noise sized by training standard deviation collapses attack recall. Relative (multiplicative) noise costs 2.3 recall points at 1% and 14.6 points at 5%. Integer rounding and non-negative clipping changed the additive-noise result negligibly. The per-feature ratio (1% of training std divided by median value gap) does not rank observed damage: among the five most damaged features, `Flow IAT Min` has the largest ratio (15,149.12) and the least damage (95.00% recall). These measurements do not establish global standard-deviation scaling as the explanation.
 
 Untested alternatives include sensitivity to exact zeros or sentinel/fixed values in window-size and header features (see the measured common training values above), and perturbation compounding across the 43 features.
+
+## Stage B5: Unseen-Attack Test
+
+**Question:** if an attack class is absent from training, does the binary detector still flag it?
+
+### Method
+- Data: the three time-block CIC-IDS2017 blocks from B3 combined, then duplicate rows removed (2,583,009 -> 2,233,074 rows, duplicates judged on the selected features plus label). A new per-class 70/15/15 split (seed 42) is used, so the splits differ from the v1 splits.
+- For each hold-out the class is removed from train and validation; the training sample is up to 150,000 benign rows plus all remaining attack rows; binary LightGBM (100 trees, 63 leaves, depth 12, class_weight balanced, seed 42, deterministic).
+- Thresholds come ONLY from validation benign scores (benign FPR <= 0.1%, 0.5%, 1%); the held-out class and the test set play no part in choosing them. Default 0.5 shown for comparison.
+- Detection rate = share of ALL rows of the held-out class (train+val+test, none of which the model saw) scored at or above the threshold. AUROC compares held-out rows with test benign rows. Known-class recall = attack recall on test rows of the classes that stayed in training.
+- Selected features: label-free correlation filter fitted on a 500,000-row sample that includes the held-out classes (a minor, unsupervised leak; see limitations).
+
+### Results (measured)
+| Held-out | Rows | Det. @0.5 | Det. @FPR 0.1% | Det. @0.5% | Det. @1% | AUROC | Known-class recall @0.1% | Test benign FPR @0.1% |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Bot | 1,437 | 0.0% | 0.0% | 0.3% | 0.4% | 0.9091 | 100.0% | 0.1% |
+| DDoS | 128,014 | 63.6% | 63.5% | 63.6% | 63.6% | 0.9458 | 99.9% | 0.1% |
+| DoS GoldenEye | 10,286 | 56.9% | 52.0% | 76.7% | 91.9% | 0.9968 | 99.9% | 0.1% |
+| DoS Hulk | 172,846 | 18.3% | 18.0% | 63.0% | 69.5% | 0.9897 | 99.9% | 0.1% |
+| DoS Slowhttptest | 5,228 | 33.7% | 33.7% | 93.1% | 93.5% | 0.9711 | 99.9% | 0.1% |
+| DoS slowloris | 5,385 | 99.7% | 89.6% | 99.8% | 99.9% | 0.9997 | 99.9% | 0.1% |
+| FTP-Patator | 5,931 | 32.1% | 25.6% | 33.5% | 74.4% | 0.9919 | 99.9% | 0.1% |
+| PortScan | 1,956 | 11.1% | 9.1% | 45.8% | 49.4% | 0.9035 | 99.9% | 0.1% |
+| SSH-Patator | 3,219 | 0.9% | 0.8% | 3.9% | 4.9% | 0.9082 | 99.9% | 0.1% |
+| Web Attack | 2,143 | 88.4% | 86.3% | 92.3% | 92.6% | 0.9911 | 99.9% | 0.1% |
+| FAMILY: DDoS+DoS GoldenEye+DoS Hulk+DoS Slowhttptest+DoS slowloris | 321,759 | 11.6% | 12.9% | 52.7% | 56.6% | 0.9517 | 99.5% | 0.1% |
+
+**Summary at the 0.1% operating point:** mean detection 37.9%, median 29.6% across 10 single-class hold-outs.
+Hold-outs detected below 50%: Bot, DoS Hulk, DoS Slowhttptest, FTP-Patator, PortScan, SSH-Patator.
+Whole DoS/DDoS family held out together: 12.9% detected at 0.1%, 56.6% at 1%.
+
+Reading: these numbers state how often attacks of an unseen class were flagged at fixed false-alarm rates. They do not show why. Single-class DoS hold-outs leave similar variants in training, so the family hold-out is the stricter test.
+
+### Classes excluded or skipped
+- Infiltration: 36 rows (below 500, not evaluated)
+- Heartbleed: 11 rows (below 500, not evaluated)
+
+### Rows per class after deduplication
+| Class | Rows |
+| :--- | :--- |
+| BENIGN | 1,896,582 |
+| DoS Hulk | 172,846 |
+| DDoS | 128,014 |
+| DoS GoldenEye | 10,286 |
+| FTP-Patator | 5,931 |
+| DoS slowloris | 5,385 |
+| DoS Slowhttptest | 5,228 |
+| SSH-Patator | 3,219 |
+| Web Attack | 2,143 |
+| PortScan | 1,956 |
+| Bot | 1,437 |
+| Infiltration | 36 |
+| Heartbleed | 11 |
+
+### Data alignment notes
+- test: column 'Fwd URG Flags' missing; filled with train-block mode np.int64(0)
+- test: column 'CWE Flag Count' missing; filled with train-block mode np.int64(0)
+
+### Limitations
+- One seed, one run per hold-out, no confidence intervals.
+- Capped benign sample; time-block blocks were merged then split randomly, so temporal drift is not tested here (see B3).
+- Deduplication is on the selected features, which can merge flows that differ in dropped columns.
+- Feature selection saw the held-out classes (label-free).
+- Single DoS variants resemble the variants that stay in training.
+- Held-out classes with fewer than 500 rows were not evaluated.
+
+### Files
+- reports/b05_unseen_results.csv
+- reports/figures/b05_unseen_detection.png

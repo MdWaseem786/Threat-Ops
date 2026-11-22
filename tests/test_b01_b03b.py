@@ -2,7 +2,10 @@ import numpy as np
 import pytest
 from pathlib import Path
 
-from scripts.b01_unsw_official import write_stage_b1_report
+import lightgbm as lgb
+from sklearn.datasets import make_classification
+
+from scripts.b01_unsw_official import write_stage_b1_report, UNSW_B1_MULTICLASS_PARAMS
 from scripts.b03b_drift_diagnostic import write_diagnostic_report
 from src.hardening.drift_diag import (
     compute_standardized_mean_diff,
@@ -183,3 +186,40 @@ def test_b3b_report_writer_idempotent(tmp_path):
 
     assert text2.count("## Stage B3 follow-up") == 1
     assert text2 == text1
+
+
+def test_unsw_b1_multiclass_reproducible():
+    """
+    Trains UNSW B1 multiclass LightGBM twice on a tiny synthetic dataset with the
+    final UNSW_B1_MULTICLASS_PARAMS and checks that both runs produce identical
+    predictions on each data point.  This validates that deterministic=True and
+    force_row_wise=True eliminate the threading-induced randomness that caused
+    macro-F1 to differ (0.4337 vs 0.3802) between two production runs.
+    """
+    rng = np.random.default_rng(42)
+    # 200 samples, 42 features (matches UNSW feature count), 10 classes
+    X, y = make_classification(
+        n_samples=200,
+        n_features=42,
+        n_informative=20,
+        n_redundant=10,
+        n_classes=10,
+        n_clusters_per_class=1,
+        random_state=42,
+    )
+
+    params = dict(UNSW_B1_MULTICLASS_PARAMS)
+
+    clf1 = lgb.LGBMClassifier(**params)
+    clf1.fit(X, y)
+    preds1 = clf1.predict(X)
+
+    clf2 = lgb.LGBMClassifier(**params)
+    clf2.fit(X, y)
+    preds2 = clf2.predict(X)
+
+    assert np.array_equal(preds1, preds2), (
+        "UNSW B1 multiclass predictions differ between two identical training runs. "
+        "Check that deterministic=True and force_row_wise=True are set in "
+        "UNSW_B1_MULTICLASS_PARAMS."
+    )

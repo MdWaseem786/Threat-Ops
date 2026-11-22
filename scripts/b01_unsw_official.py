@@ -42,6 +42,7 @@ UNSW_B1_SEED = 42
 UNSW_B1_BINARY_PARAMS = {
     "n_estimators": 150, "learning_rate": 0.08, "num_leaves": 63,
     "random_state": UNSW_B1_SEED, "n_jobs": -1, "verbose": -1,
+    "deterministic": True, "force_row_wise": True,
 }
 UNSW_B1_MULTICLASS_PARAMS = {
     "objective": "multiclass", **UNSW_B1_BINARY_PARAMS,

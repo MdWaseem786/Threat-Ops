@@ -82,3 +82,6 @@ phase_b:
   cic_corrected_path: "data/raw/cic_corrected"
   stability_cv_folds: 5
   stability_seeds: [42, 101, 202, 303, 404]
+
+prototype:
+  operating_threshold: 0.7623
