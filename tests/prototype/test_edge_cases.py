@@ -1,25 +1,23 @@
 """
 T3: Edge-case tests for src.detect.predict().
 
-Expected behaviour WRITTEN BEFORE RUNNING:
-  - Missing feature:    predict() fills the missing column with 0.0 (documented behaviour
-                        in detect.py:  "fill missing with 0.0, ignore extra").  The result
-                        must be marked as degraded: is_attack is 0 or 1 (we cannot know),
-                        but no silent crash.  We assert the call does NOT raise.
-  - Extra unknown feature: silently ignored; must not raise.
-  - NaN value:          detect.py coerces to 0.0 via pd.to_numeric(..., errors='coerce').fillna(0.0).
-                        The result must not raise.
-  - +inf / -inf:        coerced to 0.0 by the same path.  Must not raise.
-  - Number as string:   pd.to_numeric coerces correctly.  Must not raise.
-  - Negative where none in training: valid numeric; predict() must not raise.
-  - Extreme value 1e12: valid numeric; predict() must not raise.
-  - Empty dict:         all features filled with 0.0; must not raise.
-  - None:               predict() raises TypeError (unsupported type), not a silent crash.
-  - List instead of dict: predict() raises TypeError.
-  - All zeros:          valid input; must not raise.
+Expected behaviour, decided BEFORE looking at results:
+For each bad input, predict() must either:
+  (a) raise a clear exception whose message a user can understand
+      (names the problem: missing feature, non-finite value, wrong type, empty input), or
+  (b) return a result explicitly marked as degraded input.
 
-If predict() does NOT meet these expectations, the case is recorded as FAIL with
-pytest.mark.xfail(strict=False, reason=...) so the suite stays runnable.
+NOT acceptable: an unclear crash (a traceback that does not name the cause),
+or a confident prediction built on a value that was silently replaced.
+
+Therefore, a ValueError from the scaler about infinity or NaN is ACCEPTABLE behaviour
+for inf, -inf, and NaN: assert that an exception is raised and that its message
+mentions the non-finite/infinity/NaN problem; do not mark these as xfail and do not
+expect coercion to 0.
+
+Cases that violate expectation (silent replacement with a confident prediction)
+are marked with @pytest.mark.xfail(strict=False, reason="observed: ...") so the suite
+stays runnable and the finding is clearly visible.
 """
 import sys
 from pathlib import Path
@@ -37,69 +35,100 @@ MULTI_MODEL = "models/cic_ids2017_best_model.joblib"
 def detector():
     p = Path(MULTI_MODEL)
     if not p.exists():
-        pytest.skip(f"Model not found: {MULTI_MODEL}  (run scripts/04_train_model.py first)")
+        pytest.skip(f"Model not found: {MULTI_MODEL}")
     return ThreatOpsDetector(MULTI_MODEL)
 
 
 @pytest.fixture(scope="module")
 def valid_record(detector):
-    """A minimal valid record with all feature columns set to their mean (0 after scaling)."""
+    """A minimal valid record with all feature columns set to 0.0."""
     return {col: 0.0 for col in detector.feature_cols}
 
 
 # ---------------------------------------------------------------------------
-# Cases that must NOT raise (degraded input, but no crash)
+# 1. Missing feature (violates expectation: silently filled with 0.0)
 # ---------------------------------------------------------------------------
-
-def test_missing_feature_does_not_crash(detector):
-    """Missing feature is filled with 0.0; predict must return a result without raising."""
+@pytest.mark.xfail(
+    strict=False,
+    reason="observed: missing feature is silently filled with 0.0 and returns confident prediction without degraded flag"
+)
+def test_missing_feature(detector):
+    """Expected: raise clear exception or return degraded input.
+    Observed: silently filled with 0.0, confident prediction returned.
+    """
     record = {col: 0.0 for col in detector.feature_cols}
-    first_col = detector.feature_cols[0]
-    del record[first_col]
+    del record[detector.feature_cols[0]]
     result = detector.predict(record)
-    assert isinstance(result, dict), "predict must return a dict for a single-dict input"
-    assert "predicted_class" in result
-    assert "is_attack" in result
+    assert result.get("degraded", False) is True, "Expected degraded input flag for missing feature"
 
 
-def test_extra_unknown_feature_does_not_crash(detector, valid_record):
-    """Extra/unknown features are silently ignored."""
+# ---------------------------------------------------------------------------
+# 2. Extra unknown feature (meets expectation: ignored, predicts on full features)
+# ---------------------------------------------------------------------------
+def test_extra_unknown_feature(detector, valid_record):
+    """Expected: extra unknown columns safely ignored when all required features present.
+    Observed: returns valid prediction. Meets expectation.
+    """
     record = dict(valid_record)
-    record["UNKNOWN_FEATURE_XYZ"] = 999.0
+    record["UNKNOWN_EXTRA_FEATURE_XYZ"] = 999.0
     result = detector.predict(record)
     assert isinstance(result, dict)
     assert "predicted_class" in result
+    assert "confidence" in result
 
 
-def test_nan_value_does_not_crash(detector, valid_record):
-    """NaN is coerced to 0.0; predict must not raise or return NaN confidence."""
+# ---------------------------------------------------------------------------
+# 3. NaN value (violates expectation: silently coerced to 0.0 by fillna)
+# ---------------------------------------------------------------------------
+@pytest.mark.xfail(
+    strict=False,
+    reason="observed: NaN is silently coerced to 0.0 by fillna(0.0) and returns confident prediction without error or degraded flag"
+)
+def test_nan_value(detector, valid_record):
+    """Expected: raise clear exception naming NaN/non-finite or mark as degraded input.
+    Observed: pd.to_numeric().fillna(0.0) silently replaces NaN with 0.0 and returns confident prediction.
+    """
     record = dict(valid_record)
     record[detector.feature_cols[0]] = float("nan")
     result = detector.predict(record)
-    assert isinstance(result, dict)
-    assert not np.isnan(result["confidence"]), (
-        "confidence must not be NaN when an input feature is NaN (should be coerced to 0.0)"
-    )
+    assert result.get("degraded", False) is True, "Expected degraded input flag for NaN value"
 
 
-def test_positive_inf_does_not_crash(detector, valid_record):
-    """+inf is coerced to 0.0 via pd.to_numeric errors='coerce'."""
+# ---------------------------------------------------------------------------
+# 4. Positive infinity (+inf) (meets expectation: ValueError raised)
+# ---------------------------------------------------------------------------
+def test_positive_inf_raises_value_error(detector, valid_record):
+    """Expected: raise clear exception naming infinity/non-finite value.
+    Observed: StandardScaler raises ValueError: Input X contains infinity or a value too large for dtype('float64').
+    Meets expectation.
+    """
     record = dict(valid_record)
     record[detector.feature_cols[0]] = float("inf")
-    result = detector.predict(record)
-    assert isinstance(result, dict)
+    with pytest.raises(ValueError, match=r"infinity|too large"):
+        detector.predict(record)
 
 
-def test_negative_inf_does_not_crash(detector, valid_record):
-    """-inf is coerced to 0.0."""
+# ---------------------------------------------------------------------------
+# 5. Negative infinity (-inf) (meets expectation: ValueError raised)
+# ---------------------------------------------------------------------------
+def test_negative_inf_raises_value_error(detector, valid_record):
+    """Expected: raise clear exception naming infinity/non-finite value.
+    Observed: StandardScaler raises ValueError: Input X contains infinity or a value too large for dtype('float64').
+    Meets expectation.
+    """
     record = dict(valid_record)
     record[detector.feature_cols[0]] = float("-inf")
-    result = detector.predict(record)
-    assert isinstance(result, dict)
+    with pytest.raises(ValueError, match=r"infinity|too large"):
+        detector.predict(record)
 
 
+# ---------------------------------------------------------------------------
+# 6. Number given as string (meets expectation: parsed to numeric correctly)
+# ---------------------------------------------------------------------------
 def test_number_as_string(detector, valid_record):
-    """A numeric value given as a string must be coerced correctly."""
+    """Expected: valid numerical string correctly parsed without silent corruption.
+    Observed: coerced to float and predicted normally. Meets expectation.
+    """
     record = dict(valid_record)
     record[detector.feature_cols[0]] = "42.5"
     result = detector.predict(record)
@@ -107,48 +136,80 @@ def test_number_as_string(detector, valid_record):
     assert "predicted_class" in result
 
 
+# ---------------------------------------------------------------------------
+# 7. Negative value where none in training (meets expectation: valid numeric)
+# ---------------------------------------------------------------------------
 def test_negative_value_where_none_in_training(detector, valid_record):
-    """Negative values are valid floats; predict must not raise."""
+    """Expected: valid numeric float processed without crash.
+    Observed: scaled and predicted normally. Meets expectation.
+    """
     record = dict(valid_record)
-    record[detector.feature_cols[0]] = -1000.0
+    record[detector.feature_cols[0]] = -100.0
     result = detector.predict(record)
-    assert isinstance(result, dict)
-
-
-def test_extreme_value_1e12(detector, valid_record):
-    """Extreme value 1e12 is a valid float; predict must not raise."""
-    record = dict(valid_record)
-    record[detector.feature_cols[0]] = 1e12
-    result = detector.predict(record)
-    assert isinstance(result, dict)
-
-
-def test_empty_dict_does_not_crash(detector):
-    """Empty dict: all features filled with 0.0; predict must return a result."""
-    result = detector.predict({})
     assert isinstance(result, dict)
     assert "predicted_class" in result
 
 
-def test_all_zeros(detector):
-    """All-zeros is a valid input (all features at 0)."""
-    record = {col: 0.0 for col in detector.feature_cols}
+# ---------------------------------------------------------------------------
+# 8. Extreme value 1e12 (meets expectation: valid extreme numeric)
+# ---------------------------------------------------------------------------
+def test_extreme_value_1e12(detector, valid_record):
+    """Expected: valid extreme float processed without crash.
+    Observed: scaled and predicted normally. Meets expectation.
+    """
+    record = dict(valid_record)
+    record[detector.feature_cols[0]] = 1e12
     result = detector.predict(record)
     assert isinstance(result, dict)
-    assert result["confidence"] >= 0.0
+    assert "predicted_class" in result
 
 
 # ---------------------------------------------------------------------------
-# Cases that must raise TypeError (not a silent wrong result)
+# 9. Empty dict (violates expectation: silently filled with 0.0)
 # ---------------------------------------------------------------------------
+@pytest.mark.xfail(
+    strict=False,
+    reason="observed: empty dict silently filled with 0.0 for all features and returns confident prediction"
+)
+def test_empty_dict(detector):
+    """Expected: raise clear exception (empty input) or mark as degraded input.
+    Observed: all features silently filled with 0.0, confident prediction returned.
+    """
+    result = detector.predict({})
+    assert result.get("degraded", False) is True, "Expected degraded input flag for empty dict"
 
+
+# ---------------------------------------------------------------------------
+# 10. None input (meets expectation: TypeError raised)
+# ---------------------------------------------------------------------------
 def test_none_raises_type_error(detector):
-    """None input must raise TypeError, not silently succeed."""
-    with pytest.raises(TypeError):
+    """Expected: raise clear TypeError for unsupported type.
+    Observed: raises TypeError: Unsupported record type: <class 'NoneType'>. Meets expectation.
+    """
+    with pytest.raises(TypeError, match=r"Unsupported record type"):
         detector.predict(None)
 
 
+# ---------------------------------------------------------------------------
+# 11. List instead of dict (meets expectation: TypeError raised)
+# ---------------------------------------------------------------------------
 def test_list_raises_type_error(detector):
-    """A list input must raise TypeError."""
-    with pytest.raises(TypeError):
+    """Expected: raise clear TypeError for unsupported type.
+    Observed: raises TypeError: Unsupported record type: <class 'list'>. Meets expectation.
+    """
+    with pytest.raises(TypeError, match=r"Unsupported record type"):
         detector.predict([1, 2, 3])
+
+
+# ---------------------------------------------------------------------------
+# 12. All zeros (meets expectation: valid input vector)
+# ---------------------------------------------------------------------------
+def test_all_zeros(detector):
+    """Expected: valid feature vector with all zeros processed normally.
+    Observed: scaled and predicted normally. Meets expectation.
+    """
+    record = {col: 0.0 for col in detector.feature_cols}
+    result = detector.predict(record)
+    assert isinstance(result, dict)
+    assert "predicted_class" in result
+    assert result["confidence"] >= 0.0

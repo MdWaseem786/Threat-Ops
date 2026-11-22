@@ -6,12 +6,33 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | T1 Per-attack acceptance | *(run scripts/t01_attack_acceptance.py then pytest)* | — | — | — | — |
 | T2 Stream scenarios | *(run scripts/t02_stream_scenarios.py)* | n/a | n/a | n/a | n/a |
-| T3 Edge cases | *(run pytest tests/prototype/test_edge_cases.py)* | — | — | — | — |
+| T3 Edge cases | 12 input conditions evaluated | 9 | 0 | 3 | 0 |
 | T4 Regression snapshot | *(run scripts/t04_make_snapshot.py then pytest)* | — | — | — | — |
 
 > [!IMPORTANT]
 > Run the scripts in the order: t01, t04, t02 (see Task 4 instructions).
 > Then run pytest to populate PASS/FAIL/xfail/Skipped counts above.
+
+## Edge cases (T3)
+
+Expected behaviour decided beforehand: each bad input must either (a) raise a clear, understandable exception naming the issue, or (b) return a result explicitly marked as degraded input. Unclear crashes or confident predictions built on silently replaced values violate this requirement.
+
+| Case | Observed Behaviour | Meets Expectation | Verdict |
+| :--- | :--- | :--- | :--- |
+| **Missing feature** | Missing column filled with 0.0; returns confident prediction without degraded flag | No (silent replacement) | xfail |
+| **Extra unknown feature** | Unknown feature safely ignored; valid prediction on complete feature set | Yes | PASS |
+| **NaN** | Coerced to 0.0 via pd.to_numeric().fillna(0.0); returns confident prediction | No (silent replacement) | xfail |
+| **+inf** | Raises ValueError: Input X contains infinity or a value too large for dtype('float64') | Yes (clear exception) | PASS |
+| **-inf** | Raises ValueError: Input X contains infinity or a value too large for dtype('float64') | Yes (clear exception) | PASS |
+| **Number given as string** | Coerced to float by pd.to_numeric; predicts normally | Yes | PASS |
+| **Negative value** | Scaled and predicted normally without crash | Yes | PASS |
+| **Extreme value (1e12)** | Scaled and predicted normally without crash | Yes | PASS |
+| **Empty dict** | All features silently filled with 0.0; returns confident prediction | No (silent replacement) | xfail |
+| **None** | Raises TypeError: Unsupported record type: <class 'NoneType'> | Yes (clear exception) | PASS |
+| **List instead of dict** | Raises TypeError: Unsupported record type: <class 'list'> | Yes (clear exception) | PASS |
+| **All zeros** | Valid feature vector processed and predicted normally | Yes | PASS |
+
+**Summary:** 9 passed, 3 xfailed (missing feature, NaN, empty dict), 0 failed.
 
 ## What these tests do NOT show
 
