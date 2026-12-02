@@ -27,6 +27,8 @@ sessions than actual network traffic; this is NOT a real traffic replay.
 """
 import os
 import sys
+import argparse
+from typing import Optional
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -77,7 +79,7 @@ def _alerts_per_10k(n_alerts: int, n_flows: int) -> float:
     return n_alerts / n_flows * 10_000
 
 
-def run_t2():
+def run_t2(max_rows: Optional[int] = None):
     cfg = load_config()
     threshold = cfg["prototype"]["operating_threshold"]
 
@@ -93,6 +95,10 @@ def run_t2():
     bin_features = bin_bundle["feature_cols"]
 
     test_df = pd.read_parquet(TEST_PARQUET)
+    if max_rows is not None and len(test_df) > max_rows:
+        print(f"Sampling {max_rows:,} rows (seed {SEED})...")
+        test_df = test_df.sample(n=max_rows, random_state=SEED).sort_index().reset_index(drop=True)
+
     rng = np.random.default_rng(SEED)
 
     benign_df = test_df[test_df["Label"] == "BENIGN"].reset_index(drop=True)
@@ -104,8 +110,9 @@ def run_t2():
     # -------------------------------------------------------------------------
     # (a) Benign only
     # -------------------------------------------------------------------------
-    print("\n(a) Benign only: 50,000 flows")
-    b_idx = rng.choice(len(benign_df), size=min(BENIGN_STREAM_SIZE, len(benign_df)), replace=False)
+    stream_a_size = min(BENIGN_STREAM_SIZE, len(benign_df))
+    print(f"\n(a) Benign only: {stream_a_size:,} flows")
+    b_idx = rng.choice(len(benign_df), size=stream_a_size, replace=False)
     stream_a = benign_df.iloc[b_idx].reset_index(drop=True)
     flagged_a = _binary_scores(bin_model, bin_scaler, bin_features, stream_a, threshold)
     n_fa = int(flagged_a.sum())
@@ -126,17 +133,20 @@ def run_t2():
     # -------------------------------------------------------------------------
     # (b) Burst scenarios
     # -------------------------------------------------------------------------
-    print(f"\n(b) Burst scenarios (burst at position {BURST_POSITION}):")
+    print(f"\n(b) Burst scenarios:")
     for cls in classes_in_test:
         cls_df = attack_df[attack_df["Label"] == cls].reset_index(drop=True)
         actual_burst = min(BURST_SIZE, len(cls_df))
+        if actual_burst == 0:
+            continue
 
-        # Benign background: BURST_POSITION before + (BENIGN_STREAM_SIZE - BURST_POSITION) after
-        total_benign_needed = BENIGN_STREAM_SIZE
-        b_idx2 = rng.choice(len(benign_df), size=min(total_benign_needed, len(benign_df)), replace=False)
+        # Benign background
+        total_benign_needed = min(BENIGN_STREAM_SIZE, len(benign_df))
+        b_idx2 = rng.choice(len(benign_df), size=total_benign_needed, replace=False)
         benign_stream = benign_df.iloc[b_idx2].reset_index(drop=True)
-        benign_pre = benign_stream.iloc[:BURST_POSITION]
-        benign_post = benign_stream.iloc[BURST_POSITION:]
+        burst_pos = BURST_POSITION if len(benign_stream) > BURST_POSITION else len(benign_stream) // 2
+        benign_pre = benign_stream.iloc[:burst_pos]
+        benign_post = benign_stream.iloc[burst_pos:]
 
         burst_idx = rng.choice(len(cls_df), size=actual_burst, replace=False)
         burst_flows = cls_df.iloc[burst_idx].reset_index(drop=True)
@@ -170,7 +180,7 @@ def run_t2():
             "scenario": "(b) Burst",
             "attack_class": cls,
             "n_flows": len(benign_stream) + actual_burst,
-            "burst_position": BURST_POSITION,
+            "burst_position": burst_pos,
             "burst_size": actual_burst,
             "flows_before_first_alert_after_burst": first_alert_after if first_alert_after is not None else "none",
             "burst_flagged_share": round(burst_flag_share, 4),
@@ -184,12 +194,14 @@ def run_t2():
     # -------------------------------------------------------------------------
     # (c) Mixed: 99% benign, 1% random attacks
     # -------------------------------------------------------------------------
-    print(f"\n(c) Mixed (99% benign, 1% random attacks, {MIXED_TOTAL} flows):")
-    n_attack_mixed = int(MIXED_TOTAL * MIXED_ATTACK_FRAC)
-    n_benign_mixed = MIXED_TOTAL - n_attack_mixed
+    mixed_target = min(MIXED_TOTAL, len(test_df))
+    n_attack_mixed = max(1, int(mixed_target * MIXED_ATTACK_FRAC))
+    n_attack_mixed = min(n_attack_mixed, len(attack_df))
+    n_benign_mixed = min(mixed_target - n_attack_mixed, len(benign_df))
+    print(f"\n(c) Mixed (99% benign, 1% random attacks, {n_benign_mixed + n_attack_mixed} flows):")
 
-    b_idx_m = rng.choice(len(benign_df), size=min(n_benign_mixed, len(benign_df)), replace=False)
-    a_idx_m = rng.choice(len(attack_df), size=min(n_attack_mixed, len(attack_df)), replace=False)
+    b_idx_m = rng.choice(len(benign_df), size=n_benign_mixed, replace=False)
+    a_idx_m = rng.choice(len(attack_df), size=n_attack_mixed, replace=False)
     mixed_benign = benign_df.iloc[b_idx_m]
     mixed_attack = attack_df.iloc[a_idx_m]
     mixed_df = pd.concat([mixed_benign, mixed_attack]).sample(frac=1, random_state=SEED).reset_index(drop=True)
@@ -251,4 +263,12 @@ def write_t2_report(df: pd.DataFrame, threshold: float):
 
 
 if __name__ == "__main__":
-    run_t2()
+    parser = argparse.ArgumentParser(description="T2: Stream scenarios")
+    parser.add_argument(
+        "--max-rows",
+        type=int,
+        default=None,
+        help="Maximum test rows to sample (default: no limit)",
+    )
+    args = parser.parse_args()
+    run_t2(max_rows=args.max_rows)

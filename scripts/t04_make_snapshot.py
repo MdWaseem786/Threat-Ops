@@ -14,6 +14,8 @@ Writes ## T4: Regression Snapshot into reports/prototype_test_report.md.
 import hashlib
 import os
 import sys
+import argparse
+from typing import Optional
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -43,7 +45,7 @@ def sha256_file(path: str) -> str:
     return h.hexdigest()
 
 
-def run_t4():
+def run_t4(max_rows: Optional[int] = None):
     cfg = load_config()
     threshold = cfg["prototype"]["operating_threshold"]
 
@@ -57,6 +59,10 @@ def run_t4():
     if "row_id" not in test_df.columns:
         test_df = test_df.copy()
         test_df["row_id"] = np.arange(len(test_df))
+
+    if max_rows is not None and len(test_df) > max_rows:
+        print(f"Sampling {max_rows:,} rows (seed {SEED})...")
+        test_df = test_df.sample(n=max_rows, random_state=SEED).sort_index().reset_index(drop=True)
 
     rng = np.random.default_rng(SEED)
     classes = sorted(test_df["Label"].unique())
@@ -121,6 +127,8 @@ Run after any change that might affect model loading or feature pipeline.
 import hashlib
 import os
 import sys
+import argparse
+from typing import Optional
 from pathlib import Path
 
 import numpy as np
@@ -255,4 +263,12 @@ def write_t4_report(n_rows: int, n_classes: int, hash_bin: str, hash_multi: str)
 
 
 if __name__ == "__main__":
-    run_t4()
+    parser = argparse.ArgumentParser(description="T4: Regression snapshot")
+    parser.add_argument(
+        "--max-rows",
+        type=int,
+        default=None,
+        help="Maximum test rows to sample (default: no limit)",
+    )
+    args = parser.parse_args()
+    run_t4(max_rows=args.max_rows)

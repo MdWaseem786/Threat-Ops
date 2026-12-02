@@ -23,6 +23,8 @@ VERDICT THRESHOLDS (set before running, after seeing v1 results):
 import os
 import sys
 import math
+import argparse
+from typing import Optional
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -68,7 +70,7 @@ def top_feature_values(row: pd.Series, feature_cols: list, scaler, top_k: int = 
     return pairs[:top_k]
 
 
-def run_t1():
+def run_t1(max_rows: Optional[int] = None):
     cfg = load_config()
     threshold = cfg["prototype"]["operating_threshold"]
 
@@ -92,11 +94,14 @@ def run_t1():
 
     test_df = pd.read_parquet(TEST_PARQUET)
 
-    # Keep row_id if present, else synthesise
-    if "row_id" in test_df.columns:
-        row_ids = test_df["row_id"].values
-    else:
-        row_ids = np.arange(len(test_df))
+    if "row_id" not in test_df.columns:
+        test_df["row_id"] = np.arange(len(test_df))
+
+    if max_rows is not None and len(test_df) > max_rows:
+        print(f"Sampling {max_rows:,} rows (seed {SEED})...")
+        test_df = test_df.sample(n=max_rows, random_state=SEED).sort_index().reset_index(drop=True)
+
+    row_ids = test_df["row_id"].values
 
     # Cap BENIGN
     rng = np.random.default_rng(SEED)
@@ -108,7 +113,7 @@ def run_t1():
         keep = np.concatenate([chosen_benign, attack_idx])
         keep.sort()
         test_df = test_df.iloc[keep].reset_index(drop=True)
-        row_ids = row_ids[keep]
+        row_ids = test_df["row_id"].values
 
     labels = test_df["Label"].values
     classes_in_test = sorted(set(labels))
@@ -349,4 +354,12 @@ def write_t1_report(results_df: pd.DataFrame, samples_df: pd.DataFrame, threshol
 
 
 if __name__ == "__main__":
-    run_t1()
+    parser = argparse.ArgumentParser(description="T1: Per-attack acceptance test")
+    parser.add_argument(
+        "--max-rows",
+        type=int,
+        default=None,
+        help="Maximum test rows to sample (default: no limit)",
+    )
+    args = parser.parse_args()
+    run_t1(max_rows=args.max_rows)

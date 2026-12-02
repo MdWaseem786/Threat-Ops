@@ -60,13 +60,16 @@
 - [ ] B10: Model comparison and report cards (LGBM, RF, Extra Trees, MLP)
 - [ ] B11: Evaluation ladder summary table and ladder.png
 
-### Prototype Test Harness (Task 4, 2026-11-22)
-- [ ] T1: Per-attack acceptance (`scripts/t01_attack_acceptance.py` → `reports/t01_results.csv`, `tests/prototype/test_attack_acceptance.py`)
-- [ ] T2: Stream scenarios (`scripts/t02_stream_scenarios.py` → `reports/prototype_test_report.md § T2`)
-- [ ] T3: Edge cases (`tests/prototype/test_edge_cases.py`)
-- [ ] T4: Regression snapshot (`scripts/t04_make_snapshot.py` → `tests/prototype/golden_flows.csv`, `tests/prototype/test_regression.py`)
+### Prototype Test Harness (Task 4, 2026-11-22) & Guarded Predict (2026-12-02)
+- [x] T1: Per-attack acceptance script ready (`scripts/t01_attack_acceptance.py` → `reports/t01_results.csv`, `tests/prototype/test_attack_acceptance.py`); 20k smoke-tested, full run pending
+- [x] T2: Stream scenarios script ready (`scripts/t02_stream_scenarios.py` → `reports/prototype_test_report.md § T2`); full run pending
+- [x] T3: Edge cases (`tests/prototype/test_edge_cases.py`: 9 passed, 3 xfailed on v1 `detect.predict` silent zero-fill)
+- [x] T4: Regression snapshot script ready (`scripts/t04_make_snapshot.py` → `tests/prototype/golden_flows.csv`, `tests/prototype/test_regression.py`); 20k smoke-tested, full run pending
+- [x] T5: Edge-case impact measurement (`scripts/t05_edge_measure.py` → `reports/prototype_test_report.md § Edge-case impact (T5)`): empty dict predicted `BENIGN` (0.8918); 5 random features removed changed predicted class on 9/62 (14.5%) real records (9/64 = 14.1% across all real-record probes).
+- [x] Guarded prediction wrapper (`src/guarded_detect.py`, `tests/prototype/test_guarded_detect.py`): `guarded_predict(record, allow_missing=False)` validates dict type, non-empty input, missing features, NaN/`+/-inf`/non-numeric values, extra unknown features, and extreme values (>50 training std via scaler `mean_`/`scale_`), adding `input_quality` (`"ok"`/`"degraded"`) and `issues` without modifying the input dict.
+- **Frozen v1 interface note:** `src/detect.py` is unchanged and frozen (`check_frozen.py` verified). Any future prevention/blocking module in `src/prevention/` MUST call `guarded_predict`, NOT `src.detect.predict`.
 - Operating threshold stored in `config.yaml` under `prototype.operating_threshold: 0.7623` (B6 value).
-- Run order: t01 → t04 → t02, then `pytest`.
+- Run order for full prototype harness: t01 → t04 → t02, then `pytest`.
 
 ### Stages B6–B9 Hardening Summary Table
 | Stage / Evaluation Check | Headline Measured Result | Target | Gate Status |
@@ -130,3 +133,4 @@
 ## Known Issues & Operating Notes
 - `src/prevention/` intentionally maintained empty until future inline blocking phase.
 - Destination Port and IDs are strictly preserved in side tables (`*_identifiers.parquet`) and decoupled from model features.
+- `src/detect.py` is frozen and unchanged; future prevention/blocking components must call `src/guarded_detect.py:guarded_predict` instead of `src.detect.predict`.
