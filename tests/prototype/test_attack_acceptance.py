@@ -44,7 +44,7 @@ def test_per_class_acceptance(case):
         measured = f"FPR={float(case['flagged_share'])*100:.3f}%"
         reason = f"measured: {measured}"
         if verdict == "FAIL":
-            pytest.xfail(strict=False, reason=reason)
+            pytest.xfail(reason=reason)
         assert verdict == "PASS", f"BENIGN FPR check: {measured}"
         return
 
@@ -58,7 +58,7 @@ def test_per_class_acceptance(case):
     )
 
     if verdict == "FAIL":
-        pytest.xfail(strict=False, reason=f"measured: {measured}")
+        pytest.xfail(reason=f"measured: {measured}")
 
     assert verdict == "PASS", (
         f"Unexpected verdict '{verdict}' for class '{case['class']}': {measured}"
