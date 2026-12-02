@@ -4,8 +4,9 @@ B3,CIC-IDS2017,time_block contiguous (70/15/15),LGBM(bin)/RF(multi),0.9943,0.923
 B3,CIC-IDS2017,random stratified control (70/15/15),LGBM(bin)/RF(multi),0.9987,0.9995,0.9963,0.0014,0.9203
 B6,CIC-IDS2017,validation_calibrated_test_eval,v1_binary_LightGBM,0.9990,0.9984,0.9969,0.0010,N/A
 B7,CIC-IDS2017,robustness_test_sample (100k benign + all attacks),v1_binary_LightGBM,N/A,0.9994,0.9985,0.0016,N/A
-B8,CIC & UNSW,error_analysis_test_splits,CIC_RF_v1 / UNSW_LGBM_B1,N/A,N/A,N/A,N/A,N/A
 B7b,CIC-IDS2017,noise_diagnostic_sample,v1_binary_LightGBM,N/A,0.9764,0.9870,0.0014,N/A
-B1,UNSW-NB15,official_benchmark (175k tr / 82k te),LightGBM,0.8749,0.9848,0.8966,0.2597,0.3802
 B3b,CIC-IDS2017,time_block_drift_diag (Bot & GoldenEye),LightGBM(bin),N/A,Bot=0.0000/GE=0.7298,N/A,N/A,N/A
-B9,CIC-IDS2017,inference_benchmark,cic_ids2017_binary_model.joblib,latency_median=19.60ms,"throughput_100k=268,277rec/s","throughput_1k=33,315rec/s",size_mb=0.31MB,N/A
+B9,CIC-IDS2017,inference_benchmark,cic_ids2017_binary_model.joblib,latency_median=15.49ms,"throughput_100k=214,807rec/s","throughput_1k=50,621rec/s",size_mb=0.31MB,N/A
+B9,CIC-IDS2017,inference_benchmark,cic_ids2017_best_model.joblib,latency_median=33.08ms,"throughput_100k=208,390rec/s","throughput_1k=17,305rec/s",size_mb=3.31MB,N/A
+B1,UNSW-NB15,official_benchmark (175k tr / 82k te),LightGBM,0.8749,0.9848,0.8966,0.2597,0.4217
+B8,CIC & UNSW,error_analysis_test_splits,CIC_RF_v1 / UNSW_LGBM_B1,N/A,N/A,N/A,N/A,N/A

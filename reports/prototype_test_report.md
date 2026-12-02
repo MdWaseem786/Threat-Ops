@@ -62,64 +62,91 @@ Expected behaviour decided beforehand: each bad input must either (a) raise a cl
 
 | Class | n flows | Tier | Flagged | Correct class | Top-3 wrong (label:count) | Verdict |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| BENIGN | 16,523 | BENIGN | 0.07% | — |  | ✅ PASS |
-| Bot | 15 | NOT_EVALUABLE | 80.00% | 93.33% | BENIGN:1 | — NOT EVALUABLE |
-| DDoS | 1,078 | Tier2 | 100.00% | 100.00% |  | ✅ PASS |
-| DoS GoldenEye | 76 | NOT_EVALUABLE | 100.00% | 100.00% |  | — NOT EVALUABLE |
-| DoS Hulk | 1,376 | Tier2 | 100.00% | 99.64% | BENIGN:5 | ✅ PASS |
-| DoS Slowhttptest | 49 | NOT_EVALUABLE | 100.00% | 97.96% | DoS slowloris:1 | — NOT EVALUABLE |
-| DoS slowloris | 38 | NOT_EVALUABLE | 100.00% | 100.00% |  | — NOT EVALUABLE |
-| FTP-Patator | 47 | NOT_EVALUABLE | 100.00% | 100.00% |  | — NOT EVALUABLE |
-| PortScan | 746 | Tier2 | 100.00% | 100.00% |  | ✅ PASS |
-| SSH-Patator | 30 | NOT_EVALUABLE | 100.00% | 96.67% | BENIGN:1 | — NOT EVALUABLE |
-| Web Attack | 22 | NOT_EVALUABLE | 100.00% | 86.36% | BENIGN:3 | — NOT EVALUABLE |
+| BENIGN | 100,000 | BENIGN | 0.09% | — |  | ✅ PASS |
+| Bot | 292 | Tier3 | 81.85% CI=[0.7702,0.8585] | 85.62% | BENIGN:42 | ❌ FAIL |
+| DDoS | 19,202 | Tier1 | 99.96% | 99.96% | BENIGN:7; DoS Hulk:1 | ✅ PASS |
+| DoS GoldenEye | 1,543 | Tier2 | 100.00% | 99.55% | BENIGN:3; DoS Hulk:3; DoS Slowhttptest:1 | ✅ PASS |
+| DoS Hulk | 25,927 | Tier1 | 99.95% | 99.75% | BENIGN:63; PortScan:1 | ✅ PASS |
+| DoS Slowhttptest | 784 | Tier2 | 100.00% | 98.72% | DoS slowloris:6; BENIGN:3; Web Attack:1 | ✅ PASS |
+| DoS slowloris | 808 | Tier2 | 99.75% | 99.26% | BENIGN:3; DoS Slowhttptest:2; Web Attack:1 | ✅ PASS |
+| FTP-Patator | 890 | Tier2 | 99.33% | 99.33% | BENIGN:6 | ✅ PASS |
+| Heartbleed | 2 | NOT_EVALUABLE | 50.00% | 50.00% | BENIGN:1 | — NOT EVALUABLE |
+| Infiltration | 5 | NOT_EVALUABLE | 60.00% | 40.00% | BENIGN:3 | — NOT EVALUABLE |
+| PortScan | 13,604 | Tier1 | 99.99% | 99.95% | DoS Hulk:3; BENIGN:2; Web Attack:2 | ✅ PASS |
+| SSH-Patator | 483 | Tier3 | 98.96% CI=[0.9760,0.9956] | 93.79% | BENIGN:30 | ✅ PASS |
+| Web Attack | 321 | Tier3 | 97.82% CI=[0.9557,0.9894] | 91.28% | BENIGN:28 | ⚠ INCONCLUSIVE |
 
 ### Sample Flows (detected / missed / false-positive; up to 3 per class)
 
 | Class | Type | row_id | Binary score | Predicted class | Top-5 scaled features |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| BENIGN | false_positive | 1155034 | 0.9859 | PortScan | [('PSH Flag Count', 1.5267), ('ACK Flag Count', -0.6752), ('Average Packet Size', -0.6021), ('Min Packet Length', -0.5765), ('Avg Bwd Segment Size', -0.5309)] |
-| BENIGN | false_positive | 1251806 | 0.9795 | DoS Slowhttptest | [('Active Min', 11.28), ('Active Mean', 10.0123), ('Active Max', 6.285), ('Idle Std', 2.3755), ('Flow IAT Mean', 1.9203)] |
-| BENIGN | false_positive | 1217747 | 1.0000 | BENIGN | [('Active Min', 4.769), ('Active Mean', 4.211), ('Down/Up Ratio', 3.3341), ('Active Max', 2.6002), ('PSH Flag Count', 1.5267)] |
+| BENIGN | false_positive | 2420160 | 0.9470 | BENIGN | [('URG Flag Count', 2.9672), ('ACK Flag Count', 1.481), ('PSH Flag Count', -0.655), ('Average Packet Size', -0.5905), ('Avg Bwd Segment Size', -0.5309)] |
+| BENIGN | false_positive | 1154757 | 0.9922 | PortScan | [('Bwd Packets/s', 8.4807), ('Flow Packets/s', 3.0527), ('PSH Flag Count', 1.5267), ('ACK Flag Count', -0.6752), ('Average Packet Size', -0.6021)] |
+| BENIGN | false_positive | 1154876 | 0.9962 | PortScan | [('PSH Flag Count', 1.5267), ('ACK Flag Count', -0.6752), ('Average Packet Size', -0.6021), ('Min Packet Length', -0.5765), ('Avg Bwd Segment Size', -0.5309)] |
 | Bot | detected | 536425 | 0.9983 | Bot | [('PSH Flag Count', 1.5267), ('Down/Up Ratio', -1.0124), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Bwd Packet Length Min', -0.604)] |
-| Bot | detected | 613224 | 0.7792 | Bot | [('PSH Flag Count', 1.5267), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Average Packet Size', -0.6078), ('Avg Bwd Segment Size', -0.5309)] |
-| Bot | detected | 495305 | 0.9988 | Bot | [('PSH Flag Count', 1.5267), ('Down/Up Ratio', -1.0124), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Bwd Packet Length Min', -0.604)] |
-| Bot | missed | 559027 | 0.7592 | Bot | [('PSH Flag Count', 1.5267), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Average Packet Size', -0.6078), ('Avg Bwd Segment Size', -0.5309)] |
-| Bot | missed | 519782 | 0.5322 | BENIGN | [('Bwd Packets/s', 2.1902), ('ACK Flag Count', 1.481), ('Flow Packets/s', 0.6628), ('PSH Flag Count', -0.655), ('Average Packet Size', -0.5905)] |
-| Bot | missed | 607495 | 0.7592 | Bot | [('PSH Flag Count', 1.5267), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Average Packet Size', -0.6078), ('Avg Bwd Segment Size', -0.5309)] |
-| DDoS | detected | 64865 | 0.9998 | DDoS | [('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('PSH Flag Count', -0.655), ('Bwd Packet Length Min', -0.604), ('Average Packet Size', -0.5957)] |
-| DDoS | detected | 100501 | 1.0000 | DDoS | [('Packet Length Variance', 3.7185), ('Average Packet Size', 3.5786), ('Avg Bwd Segment Size', 3.1181), ('Max Packet Length', 2.8871), ('PSH Flag Count', 1.5267)] |
-| DDoS | detected | 98257 | 0.9999 | DDoS | [('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('PSH Flag Count', -0.655), ('Bwd Packet Length Min', -0.604), ('Average Packet Size', -0.5948)] |
-| DoS GoldenEye | detected | 2466199 | 0.9993 | DoS GoldenEye | [('Fwd IAT Min', 11.6105), ('Flow IAT Mean', 11.0986), ('Fwd IAT Mean', 10.3304), ('Flow IAT Std', 8.5586), ('Flow IAT Max', 3.7464)] |
-| DoS GoldenEye | detected | 2380303 | 0.9979 | DoS GoldenEye | [('Flow IAT Min', 24.1689), ('Flow IAT Mean', 15.2841), ('Fwd IAT Min', 7.9249), ('Fwd IAT Mean', 6.9944), ('Flow IAT Max', 2.4433)] |
-| DoS GoldenEye | detected | 2348705 | 0.9999 | DoS GoldenEye | [('Max Packet Length', 4.2825), ('Packet Length Variance', 3.902), ('Avg Bwd Segment Size', 3.126), ('Average Packet Size', 2.0969), ('PSH Flag Count', 1.5267)] |
-| DoS Hulk | detected | 2119606 | 1.0000 | DoS Hulk | [('Flow IAT Max', 3.3159), ('Fwd IAT Std', 3.202), ('Flow IAT Std', 2.7421), ('Avg Bwd Segment Size', 2.5052), ('Flow Duration', 2.2403)] |
-| DoS Hulk | detected | 2142173 | 1.0000 | DoS Hulk | [('Flow IAT Max', 3.4711), ('Fwd IAT Std', 2.8975), ('Flow IAT Std', 2.6362), ('Avg Bwd Segment Size', 2.5052), ('Flow Duration', 2.4364)] |
-| DoS Hulk | detected | 2028070 | 0.9996 | DoS Hulk | [('FIN Flag Count', 5.4657), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655), ('Bwd Packet Length Min', -0.604)] |
-| DoS Slowhttptest | detected | 1979968 | 0.9937 | DoS Slowhttptest | [('Min Packet Length', 6.692), ('Fwd PSH Flags', 4.4096), ('URG Flag Count', 2.9672), ('Fwd Packet Length Min', 2.7622), ('ACK Flag Count', 1.481)] |
-| DoS Slowhttptest | detected | 1977554 | 0.9994 | DoS Slowhttptest | [('Active Min', 11.2933), ('Bwd IAT Std', 10.4975), ('Active Mean', 10.0241), ('Active Max', 6.2925), ('Bwd IAT Max', 5.2642)] |
-| DoS Slowhttptest | detected | 1977180 | 0.9995 | DoS Slowhttptest | [('Fwd PSH Flags', 4.4096), ('Fwd IAT Min', 2.1773), ('Flow IAT Mean', 1.9203), ('Fwd IAT Mean', 1.792), ('ACK Flag Count', 1.481)] |
-| DoS slowloris | detected | 1951642 | 0.9978 | DoS slowloris | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('Down/Up Ratio', -1.0124), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551)] |
-| DoS slowloris | detected | 1940454 | 0.9934 | DoS slowloris | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('Down/Up Ratio', -1.0124), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551)] |
-| DoS slowloris | detected | 1945825 | 0.9999 | DoS slowloris | [('Bwd IAT Min', 12.0718), ('Fwd IAT Min', 11.7201), ('Bwd IAT Mean', 11.2113), ('Fwd IAT Mean', 10.4296), ('Flow IAT Mean', 7.3381)] |
-| FTP-Patator | detected | 1526750 | 0.9997 | FTP-Patator | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Bwd Packet Length Min', -0.604)] |
-| FTP-Patator | detected | 1525746 | 0.9998 | FTP-Patator | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Bwd Packet Length Min', -0.604)] |
-| FTP-Patator | detected | 1549637 | 0.9994 | FTP-Patator | [('Fwd PSH Flags', 4.4096), ('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655)] |
-| PortScan | detected | 342005 | 0.9974 | PortScan | [('PSH Flag Count', 1.5267), ('ACK Flag Count', -0.6752), ('Average Packet Size', -0.6021), ('Min Packet Length', -0.5765), ('Avg Bwd Segment Size', -0.5309)] |
-| PortScan | detected | 328830 | 0.9974 | PortScan | [('PSH Flag Count', 1.5267), ('ACK Flag Count', -0.6752), ('Average Packet Size', -0.6021), ('Min Packet Length', -0.5765), ('Avg Bwd Segment Size', -0.5309)] |
-| PortScan | detected | 381843 | 0.9999 | PortScan | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Average Packet Size', -0.6078)] |
-| SSH-Patator | detected | 1679922 | 0.9998 | SSH-Patator | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Bwd Packet Length Min', -0.604)] |
-| SSH-Patator | detected | 1796262 | 0.9998 | SSH-Patator | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Bwd Packet Length Min', -0.604)] |
-| SSH-Patator | detected | 1831198 | 0.9998 | SSH-Patator | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Bwd Packet Length Min', -0.604)] |
+| Bot | detected | 515693 | 0.9780 | Bot | [('URG Flag Count', 2.9672), ('ACK Flag Count', 1.481), ('PSH Flag Count', -0.655), ('Average Packet Size', -0.5905), ('Bwd Packets/s', 0.5726)] |
+| Bot | detected | 541971 | 0.9982 | Bot | [('PSH Flag Count', 1.5267), ('Down/Up Ratio', -1.0124), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Bwd Packet Length Min', -0.604)] |
+| Bot | missed | 584827 | 0.7317 | Bot | [('PSH Flag Count', 1.5267), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Average Packet Size', -0.6078), ('Avg Bwd Segment Size', -0.5309)] |
+| Bot | missed | 615209 | 0.7592 | Bot | [('PSH Flag Count', 1.5267), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Average Packet Size', -0.6078), ('Avg Bwd Segment Size', -0.5309)] |
+| Bot | missed | 606130 | 0.7592 | Bot | [('PSH Flag Count', 1.5267), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Average Packet Size', -0.6078), ('Avg Bwd Segment Size', -0.5309)] |
+| DDoS | detected | 82157 | 0.9998 | DDoS | [('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('PSH Flag Count', -0.655), ('Bwd Packet Length Min', -0.604), ('Average Packet Size', -0.5957)] |
+| DDoS | detected | 90501 | 0.9999 | DDoS | [('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('PSH Flag Count', -0.655), ('Bwd Packet Length Min', -0.604), ('Average Packet Size', -0.5948)] |
+| DDoS | detected | 186982 | 0.9998 | DDoS | [('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('PSH Flag Count', -0.655), ('Bwd Packet Length Min', -0.604), ('Average Packet Size', -0.5957)] |
+| DDoS | missed | 99044 | 0.5242 | DDoS | [('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655), ('Bwd Packet Length Min', -0.604)] |
+| DDoS | missed | 160411 | 0.6443 | DDoS | [('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655), ('Bwd Packet Length Min', -0.604)] |
+| DDoS | missed | 81613 | 0.0792 | BENIGN | [('ACK Flag Count', 1.481), ('Flow IAT Min', 1.2144), ('Down/Up Ratio', -1.0124), ('PSH Flag Count', -0.655), ('Bwd Packet Length Min', -0.604)] |
+| DoS GoldenEye | detected | 2427353 | 1.0000 | DoS GoldenEye | [('Max Packet Length', 4.2599), ('Packet Length Variance', 3.8706), ('Avg Bwd Segment Size', 3.126), ('Average Packet Size', 2.0585), ('PSH Flag Count', 1.5267)] |
+| DoS GoldenEye | detected | 2424714 | 0.9992 | DoS GoldenEye | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Bwd Packet Length Min', -0.604)] |
+| DoS GoldenEye | detected | 2437990 | 1.0000 | DoS GoldenEye | [('Avg Bwd Segment Size', 3.126), ('Max Packet Length', 2.9214), ('Packet Length Variance', 2.4143), ('Average Packet Size', 2.053), ('PSH Flag Count', 1.5267)] |
+| DoS Hulk | detected | 2034588 | 1.0000 | DoS Hulk | [('Flow IAT Max', 2.8893), ('Fwd IAT Std', 2.7894), ('Avg Bwd Segment Size', 2.5052), ('Flow IAT Std', 2.3771), ('Max Packet Length', 2.2183)] |
+| DoS Hulk | detected | 2109298 | 1.0000 | DoS Hulk | [('Flow IAT Max', 2.8777), ('Fwd IAT Std', 2.7796), ('Flow IAT Std', 2.2712), ('Max Packet Length', 2.2183), ('Avg Bwd Segment Size', 2.0702)] |
+| DoS Hulk | detected | 2176818 | 0.9961 | DoS Hulk | [('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655), ('Average Packet Size', -0.6165)] |
+| DoS Hulk | missed | 2075478 | 0.6543 | DoS Hulk | [('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655), ('Average Packet Size', -0.6165)] |
+| DoS Hulk | missed | 1991329 | 0.7470 | BENIGN | [('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655), ('Average Packet Size', -0.6165)] |
+| DoS Hulk | missed | 2073096 | 0.7578 | BENIGN | [('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655), ('Average Packet Size', -0.6165)] |
+| DoS Slowhttptest | detected | 1978494 | 0.9982 | DoS Slowhttptest | [('Down/Up Ratio', 3.3341), ('URG Flag Count', 2.9672), ('ACK Flag Count', 1.481), ('Average Packet Size', 0.8137), ('Min Packet Length', -0.6551)] |
+| DoS Slowhttptest | detected | 1977264 | 0.9982 | DoS Slowhttptest | [('Fwd PSH Flags', 4.4096), ('Fwd IAT Min', 2.1773), ('Flow IAT Mean', 1.9203), ('Fwd IAT Mean', 1.792), ('ACK Flag Count', 1.481)] |
+| DoS Slowhttptest | detected | 1977088 | 0.9994 | DoS Slowhttptest | [('Fwd PSH Flags', 4.4096), ('Fwd IAT Min', 2.1773), ('Flow IAT Mean', 1.9203), ('Fwd IAT Mean', 1.792), ('ACK Flag Count', 1.481)] |
+| DoS slowloris | detected | 1963176 | 0.9999 | DoS slowloris | [('Bwd IAT Min', 11.7331), ('Fwd IAT Min', 11.3911), ('Bwd IAT Mean', 10.8938), ('Fwd IAT Mean', 10.1318), ('Flow IAT Mean', 7.1256)] |
+| DoS slowloris | detected | 1942906 | 0.9978 | DoS slowloris | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('Down/Up Ratio', -1.0124), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551)] |
+| DoS slowloris | detected | 1948652 | 0.9998 | DoS slowloris | [('Active Std', 15.8256), ('Active Max', 8.5066), ('Active Mean', 6.6881), ('Bwd IAT Mean', 5.2114), ('Bwd IAT Std', 3.972)] |
+| DoS slowloris | missed | 1941424 | 0.6037 | BENIGN | [('URG Flag Count', 2.9672), ('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655)] |
+| DoS slowloris | missed | 1941430 | 0.6037 | BENIGN | [('URG Flag Count', 2.9672), ('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655)] |
+| FTP-Patator | detected | 1539366 | 0.9994 | FTP-Patator | [('Fwd PSH Flags', 4.4096), ('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655)] |
+| FTP-Patator | detected | 1533526 | 0.9996 | FTP-Patator | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Bwd Packet Length Min', -0.604)] |
+| FTP-Patator | detected | 1550346 | 0.9994 | FTP-Patator | [('Fwd PSH Flags', 4.4096), ('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655)] |
+| FTP-Patator | missed | 1564131 | 0.3645 | BENIGN | [('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655), ('Average Packet Size', -0.6165)] |
+| FTP-Patator | missed | 1564124 | 0.3645 | BENIGN | [('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655), ('Average Packet Size', -0.6165)] |
+| FTP-Patator | missed | 1517669 | 0.3038 | BENIGN | [('Flow Packets/s', 9.6248), ('Fwd PSH Flags', 4.4096), ('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551)] |
+| Heartbleed | detected | 2417347 | 0.9833 | Heartbleed | [('Max Packet Length', 6.9821), ('Avg Bwd Segment Size', 5.4616), ('Fwd Packet Length Max', 5.4125), ('Average Packet Size', 4.0611), ('Bwd IAT Total', 3.5531)] |
+| Heartbleed | missed | 2417008 | 0.6471 | BENIGN | [('Max Packet Length', 7.6626), ('Avg Bwd Segment Size', 6.3477), ('Average Packet Size', 4.3281), ('Packet Length Variance', 3.7759), ('Bwd IAT Total', 3.5531)] |
+| Infiltration | detected | 1183320 | 0.9905 | Infiltration | [('Subflow Fwd Bytes', 27.0584), ('Active Std', 20.6372), ('Active Max', 19.8066), ('Active Mean', 12.5307), ('Active Min', 5.9656)] |
+| Infiltration | detected | 1184594 | 0.9910 | Infiltration | [('Active Min', 26.5559), ('Subflow Fwd Bytes', 26.0668), ('Active Mean', 23.6231), ('Active Max', 14.93), ('Fwd PSH Flags', 4.4096)] |
+| Infiltration | missed | 1188724 | 0.0099 | BENIGN | [('Active Min', 15.0076), ('Active Mean', 13.3335), ('Active Max', 8.3945), ('Fwd PSH Flags', 4.4096), ('Avg Fwd Segment Size', 4.365)] |
+| Infiltration | missed | 1179027 | 0.5249 | BENIGN | [('Active Std', 7.2925), ('Active Max', 6.7053), ('Active Mean', 2.799), ('Bwd IAT Total', 2.2082), ('Idle Std', 1.9669)] |
+| PortScan | detected | 326130 | 0.9974 | PortScan | [('PSH Flag Count', 1.5267), ('ACK Flag Count', -0.6752), ('Average Packet Size', -0.6021), ('Min Packet Length', -0.5765), ('Avg Bwd Segment Size', -0.5309)] |
+| PortScan | detected | 359261 | 0.9999 | PortScan | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Average Packet Size', -0.6078)] |
+| PortScan | detected | 376639 | 0.9999 | PortScan | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Average Packet Size', -0.6078)] |
+| PortScan | missed | 306968 | 0.1111 | BENIGN | [('Active Min', 3.1441), ('Active Mean', 2.7633), ('Bwd IAT Std', 2.4534), ('Active Max', 1.6807), ('Bwd IAT Max', 1.4793)] |
+| PortScan | missed | 306992 | 0.2626 | BENIGN | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('Down/Up Ratio', -1.0124), ('Avg Bwd Segment Size', 0.9583), ('Average Packet Size', 0.9066)] |
+| SSH-Patator | detected | 1695995 | 0.9997 | SSH-Patator | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Bwd Packet Length Min', -0.604)] |
+| SSH-Patator | detected | 1814870 | 0.9997 | SSH-Patator | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Bwd Packet Length Min', -0.604)] |
+| SSH-Patator | detected | 1772726 | 0.9998 | SSH-Patator | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('ACK Flag Count', -0.6752), ('Min Packet Length', -0.6551), ('Bwd Packet Length Min', -0.604)] |
+| SSH-Patator | missed | 1800005 | 0.6637 | BENIGN | [('URG Flag Count', 2.9672), ('ACK Flag Count', 1.481), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655), ('Average Packet Size', -0.6165)] |
+| SSH-Patator | missed | 1659466 | 0.6279 | SSH-Patator | [('URG Flag Count', 2.9672), ('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655)] |
+| SSH-Patator | missed | 1691678 | 0.2063 | BENIGN | [('URG Flag Count', 2.9672), ('ACK Flag Count', 1.481), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655), ('Average Packet Size', -0.6165)] |
+| Web Attack | detected | 1394898 | 0.9951 | Web Attack | [('Subflow Fwd Bytes', 3.6757), ('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('Down/Up Ratio', -1.0124), ('Avg Fwd Segment Size', 0.778)] |
 | Web Attack | detected | 1421460 | 0.9984 | Web Attack | [('Init_Win_bytes_backward', 2.9808), ('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('Down/Up Ratio', -1.0124), ('ACK Flag Count', -0.6752)] |
-| Web Attack | detected | 1371529 | 0.9981 | Web Attack | [('Init_Win_bytes_backward', 2.9808), ('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('Down/Up Ratio', -1.0124), ('ACK Flag Count', -0.6752)] |
-| Web Attack | detected | 1392366 | 0.9984 | Web Attack | [('Init_Win_bytes_backward', 2.9808), ('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('Down/Up Ratio', -1.0124), ('ACK Flag Count', -0.6752)] |
+| Web Attack | detected | 1395665 | 0.9981 | Web Attack | [('Init_Win_bytes_backward', 2.9808), ('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('Down/Up Ratio', -1.0124), ('ACK Flag Count', -0.6752)] |
+| Web Attack | missed | 1364182 | 0.0701 | BENIGN | [('PSH Flag Count', 1.5267), ('Init_Win_bytes_forward', 1.494), ('Avg Bwd Segment Size', 1.1096), ('Down/Up Ratio', -1.0124), ('Average Packet Size', 0.9683)] |
+| Web Attack | missed | 1428386 | 0.4232 | BENIGN | [('ACK Flag Count', 1.481), ('Down/Up Ratio', -1.0124), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655), ('Average Packet Size', -0.6165)] |
+| Web Attack | missed | 1435833 | 0.0227 | BENIGN | [('URG Flag Count', 2.9672), ('ACK Flag Count', 1.481), ('Min Packet Length', -0.6551), ('PSH Flag Count', -0.655), ('Average Packet Size', -0.6165)] |
 
 **Results saved to:** `reports/t01_results.csv`
 
 ## T4: Regression Snapshot
 
-**Golden flows:** 110 flows (~10 per class across 11 classes), seed 42.
+**Golden flows:** 117 flows (~10 per class across 13 classes), seed 42.
 **Binary model SHA-256:** `545c7e18249798d6…`
 **Multiclass model SHA-256:** `f64bff8331c7347d…`
 
@@ -236,3 +263,28 @@ Measured impact of v1 `src.detect.predict()` silent zero-filling on degraded inp
 | Web Attack | 1377071 | Web Attack | 0.9595 | Web Attack | 0.6648 | no |
 | Web Attack | 1424442 | Web Attack | 0.9580 | Web Attack | 0.5522 | no |
 | Web Attack | 1426591 | Web Attack | 0.9412 | BENIGN | 0.6467 | YES |
+
+## T2: Stream Scenarios
+
+**Operating threshold (B6):** τ = 0.7623  
+**Scoring:** batch path (DataFrame passed to `ThreatOpsDetector.predict()`); 50,000 single calls at ~15–30 ms each would exceed the 5-minute run budget.
+**Note:** burst flows are drawn from the test partition, not from live network captures. Different attack sessions may appear; this is **not a real traffic replay**.
+
+### Results
+
+| Scenario | Attack class | n flows | Burst pos | Burst size | Flows before first alert (post-burst) | Burst flagged | False alerts before burst | False alerts / 10k benign |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| (a) Benign only | — | 50,000 | — | — | — | — | — | 9.6 |
+| (b) Burst | Bot | 50,292 | 20000 | 292 | 1 | 0.8185 | 20 | 10.2 |
+| (b) Burst | DDoS | 50,500 | 20000 | 500 | 0 | 1.0 | 21 | 9.2 |
+| (b) Burst | DoS GoldenEye | 50,500 | 20000 | 500 | 0 | 1.0 | 16 | 9.6 |
+| (b) Burst | DoS Hulk | 50,500 | 20000 | 500 | 0 | 1.0 | 17 | 8.8 |
+| (b) Burst | DoS Slowhttptest | 50,500 | 20000 | 500 | 0 | 1.0 | 27 | 11.0 |
+| (b) Burst | DoS slowloris | 50,500 | 20000 | 500 | 0 | 0.998 | 19 | 11.6 |
+| (b) Burst | FTP-Patator | 50,500 | 20000 | 500 | 0 | 0.992 | 30 | 11.2 |
+| (b) Burst | Heartbleed | 50,002 | 20000 | 2 | 1 | 0.5 | 16 | 9.8 |
+| (b) Burst | Infiltration | 50,005 | 20000 | 5 | 0 | 0.6 | 15 | 7.6 |
+| (b) Burst | PortScan | 50,500 | 20000 | 500 | 0 | 1.0 | 21 | 10.4 |
+| (b) Burst | SSH-Patator | 50,483 | 20000 | 483 | 0 | 0.9896 | 25 | 11.2 |
+| (b) Burst | Web Attack | 50,321 | 20000 | 321 | 0 | 0.9782 | 21 | 9.4 |
+| (c) Mixed 99/1 | all classes | 50,000 | — | 500 | — | 1.0 | — | 11.72 |
