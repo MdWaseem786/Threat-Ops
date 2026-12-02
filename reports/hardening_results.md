@@ -476,3 +476,33 @@ Error analysis was conducted on the weakest detection classes for both benchmark
 > ### Hypotheses (not tested)
 > 1. *Sample scarcity hypothesis:* Classes with fewer than 100 instances (`Heartbleed`, `Infiltration`, `Worms`) may lack the statistical density required to form isolated decision regions without severe overfitting.
 > 2. *Transport-layer overlap hypothesis:* Low-rate attacks (`Bot`, `DoS Slowhttptest`, `Backdoor`) may mimic normal HTTP/TCP handshake cadence, rendering pure flow-duration and packet-length statistics insufficient without payload introspection.
+
+## Stage B11: Evaluation Ladder Summary
+
+### CIC-IDS2017 Binary Evaluation Ladder
+
+| Rung | Attack Recall | Benign FPR | Attack F1 | Multiclass Macro-F1 (where defined) |
+| :--- | :--- | :--- | :--- | :--- |
+| 1. Random split v1 (CIC untouched test, 374,728 rows) | 99.94% | 0.14% | 0.9963 | 0.9122 |
+| 2. B2: 5-fold CV mean (CIC Train+Val capped 150k benign) | 99.95% | 0.16% | 0.9994 | 0.9695 |
+| 3a. B3 matched random control (CIC 70/15/15, 387,452 test rows) | 99.95% | 0.14% | 0.9963 | 0.9203 |
+| 3b. B3 time-block contiguous split (CIC 70/15/15, 397,420 test rows) | 92.38% | 0.11% | 0.9520 | 0.8454 |
+| 4. B4: Corrected labels (CIC-IDS2017) | not run | not run | not run | not run |
+| 5a. B5: Unseen single-class hold-outs (10 classes >=500 rows, @0.1% FPR) | mean 37.9% / median 29.6% | 0.10% | not available (checked reports/b05_unseen_results.csv and reports/hardening_results.md Stage B5) | not available (checked reports/b05_unseen_results.csv and reports/hardening_results.md Stage B5) |
+| 5b. B5: Unseen DoS/DDoS family hold-out (5 variants held out, @0.1% FPR) | 12.9% | 0.09% | not available (checked reports/b05_unseen_results.csv and reports/hardening_results.md Stage B5) | not available (checked reports/b05_unseen_results.csv and reports/hardening_results.md Stage B5) |
+| 6. Cross-dataset (CIC -> UNSW / external) | Phase C | Phase C | Phase C | Phase C |
+
+![Evaluation Ladder](reports/figures/ladder.png)
+
+### What These Numbers Show
+
+Across the measured CIC-IDS2017 binary evaluations, attack recall is 99.94% on the v1 random split, 99.95% on 5-fold CV (B2), and 99.95% on the B3 random-split control, drops to 92.38% under the contiguous time-block split (B3), and drops further on unseen attacks at the 0.1% benign-FPR operating point (B5: mean 37.9%, median 29.6% across 10 single-class hold-outs; 12.9% when the whole DoS/DDoS family is held out together). Each rung uses a different test set, sample cap, operating threshold, or retrained model (v1 uses full training data and threshold 0.5; B2/B3 cap benign training rows at 150,000; B5 deduplicates merged blocks and evaluates held-out classes at the validation 0.1%-FPR threshold), so the table and chart show direction across harder test conditions rather than one strictly comparable series.
+
+### Limitations and what remains (Phase B)
+
+- **Rungs are not identical baselines:** Model training sets, sample caps, deduplication rules, and decision thresholds differ across v1, B2/B3, and B5.
+- **B4 (corrected labels) not run:** `data/raw/cic_corrected` is absent from disk, so label-correction sensitivity on CIC-IDS2017 remains unmeasured.
+- **B10 (model comparison) not run:** Comparative evaluation across LightGBM, Random Forest, Extra Trees, and MLP (reduced B10) remains pending.
+- **Noise collapse mechanism (B7/B7b):** Additive Gaussian noise sensitivity is measured (recall drops to 14.47% at 1% std vs 97.64% under multiplicative noise), while exact sentinel-value sensitivity and multi-feature compounding remain untested.
+- **Cross-dataset evaluation deferred:** CIC-to-UNSW feature incompatibility (Stage 3) leaves cross-dataset generalization unimplemented until Phase C.
+- **Prototype guard & prevention gate:** Clean-traffic false-degraded measurement (`scripts/t06_guard_false_degraded.py`) is pending full execution; `src/prevention/` remains empty until Phase B closes.
