@@ -1,0 +1,21 @@
+feature,importance
+Init_Win_bytes_forward,1152.0
+Init_Win_bytes_backward,778.0
+Bwd Header Length,311.0
+Avg Bwd Segment Size,294.0
+Fwd IAT Min,288.0
+Flow IAT Min,247.0
+Flow Duration,245.0
+Fwd IAT Mean,239.0
+Fwd Packet Length Max,171.0
+min_seg_size_forward,171.0
+Bwd Packets/s,164.0
+Average Packet Size,143.0
+Max Packet Length,138.0
+Fwd IAT Std,137.0
+Subflow Fwd Bytes,134.0
+Flow IAT Mean,133.0
+Packet Length Variance,121.0
+Flow Bytes/s,120.0
+Flow IAT Max,112.0
+Flow IAT Std,106.0

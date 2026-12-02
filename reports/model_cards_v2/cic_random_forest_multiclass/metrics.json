@@ -1,0 +1,19 @@
+{
+  "model": "random_forest",
+  "task": "multiclass",
+  "test_rows": 374728,
+  "macro_f1": 0.9289013968514305,
+  "accuracy": 0.9981773446339746,
+  "n_classes_present_in_test": 13,
+  "rarest_class_recall": {
+    "Heartbleed": 0.5,
+    "Infiltration": 0.6,
+    "Bot": 0.9246575342465754,
+    "Web Attack": 0.9127725856697819,
+    "SSH-Patator": 0.979296066252588
+  },
+  "size_bytes": 3110159,
+  "size_mb": 2.9661,
+  "latency_median_ms": 2.6501,
+  "latency_p95_ms": 4.99
+}

@@ -1,0 +1,19 @@
+{
+  "model": "lightgbm",
+  "task": "multiclass",
+  "test_rows": 374728,
+  "macro_f1": 0.9528666351947354,
+  "accuracy": 0.9985215943297538,
+  "n_classes_present_in_test": 13,
+  "rarest_class_recall": {
+    "Heartbleed": 1.0,
+    "Infiltration": 0.8,
+    "Bot": 0.958904109589041,
+    "Web Attack": 0.9906542056074766,
+    "SSH-Patator": 0.9979296066252588
+  },
+  "size_bytes": 4104245,
+  "size_mb": 3.9141,
+  "latency_median_ms": 0.6575,
+  "latency_p95_ms": 2.1022
+}

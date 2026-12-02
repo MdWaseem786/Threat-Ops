@@ -10,3 +10,7 @@ B9,CIC-IDS2017,inference_benchmark,cic_ids2017_binary_model.joblib,latency_media
 B9,CIC-IDS2017,inference_benchmark,cic_ids2017_best_model.joblib,latency_median=33.08ms,"throughput_100k=208,390rec/s","throughput_1k=17,305rec/s",size_mb=3.31MB,N/A
 B1,UNSW-NB15,official_benchmark (175k tr / 82k te),LightGBM,0.8749,0.9848,0.8966,0.2597,0.4217
 B8,CIC & UNSW,error_analysis_test_splits,CIC_RF_v1 / UNSW_LGBM_B1,N/A,N/A,N/A,N/A,N/A
+B10,CIC-IDS2017,v1_test (capped 150k benign train),lightgbm,0.9989,0.9987,0.9967,0.0011,0.9529
+B10,CIC-IDS2017,v1_test (capped 150k benign train),random_forest,0.9983,0.9946,0.9949,0.0010,0.9289
+B10,CIC-IDS2017,v1_test (capped 150k benign train),extra_trees,0.9911,0.9525,0.9732,0.0010,0.8380
+B10,CIC-IDS2017,v1_test (capped 150k benign train),mlp,0.9755,0.8613,0.9231,0.0010,0.8138

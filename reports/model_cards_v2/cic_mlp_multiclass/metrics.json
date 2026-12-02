@@ -1,0 +1,19 @@
+{
+  "model": "mlp",
+  "task": "multiclass",
+  "test_rows": 374728,
+  "macro_f1": 0.8137645519530337,
+  "accuracy": 0.9712324672829359,
+  "n_classes_present_in_test": 13,
+  "rarest_class_recall": {
+    "Heartbleed": 0.5,
+    "Infiltration": 0.6,
+    "Bot": 0.6198630136986302,
+    "Web Attack": 0.897196261682243,
+    "SSH-Patator": 0.9047619047619048
+  },
+  "size_bytes": 346821,
+  "size_mb": 0.3308,
+  "latency_median_ms": 0.2894,
+  "latency_p95_ms": 0.3722
+}
