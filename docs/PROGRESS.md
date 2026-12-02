@@ -135,3 +135,5 @@
 - `src/prevention/` intentionally maintained empty until future inline blocking phase.
 - Destination Port and IDs are strictly preserved in side tables (`*_identifiers.parquet`) and decoupled from model features.
 - `src/detect.py` is frozen and unchanged; future prevention/blocking components must call `src/guarded_detect.py:guarded_predict` instead of `src.detect.predict`.
+
+- B10 (CIC only) full run DONE (commit 26aeb88): winner lightgbm by the macro-F1 rule (gap to random_forest 0.024, about one Heartbleed flow). Binary at the validation 0.1% threshold: LightGBM F1 0.9967, recall 99.87%, FPR 0.106%. UNSW part of B10 and B4 NOT done. v1 models unchanged.
