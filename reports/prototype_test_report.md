@@ -48,7 +48,7 @@ Expected behaviour decided beforehand: each bad input must either (a) raise a cl
 ## T1: Per-Attack Acceptance Test
 
 **Operating threshold (B6):** τ = 0.7623  **BENIGN cap:** 100,000 flows (seed 42)  
-**Verdict tiers** were fixed before running but after seeing v1 test-set results.
+**Verdict tiers** were fixed before running but after seeing v1 test-set results. The test split is the v1 random stratified split, so PASS means "under random-split conditions". B3 (time-block) and B5 (unseen attacks) show harder conditions that T1 does not test.
 
 | Tier | n flows | Flagged ≥ | Correct class ≥ |
 | :--- | :--- | :--- | :--- |

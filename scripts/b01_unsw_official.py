@@ -202,6 +202,8 @@ def write_stage_b1_report(bin_acc, prec, rec, f1, fpr, macro_f1, class_names, pr
         "> **Rare Class Analysis (Honest Reporting):**",
         "> In the official benchmark test set (82,332 rows), rare attack categories (`Analysis`, `Backdoor`, `Shellcode`, `Worms`) comprise tiny fractions of total traffic (e.g. Worms has only 44 instances).",
         "> While training on the larger 175k set improves feature representation, rare attacks remain challenging without packet-level signatures.",
+        "> ",
+        "> **Reproducibility Note:** Earlier non-deterministic multiclass runs (Macro-F1 0.4337 and 0.3802) are superseded by 0.4217 (accuracy 72.40%) produced with `deterministic=True` and `force_row_wise=True`.",
         "",
         "### Generated Figures",
         "- `reports/figures/b01_unsw_official_binary_cm.png`",

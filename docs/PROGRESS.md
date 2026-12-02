@@ -7,11 +7,11 @@
 
 ## Phase B Plan & Status
 - [x] B1: UNSW correct split (175,341 train / 82,332 test) vs reversed split
-  - Official split measured: Binary Acc: 87.49%, Attack Recall: 98.48%, Attack F1: 0.8966, Benign FPR: 25.97%, Multiclass Macro-F1: 0.3802.
+  - Official split measured (reproducible): Binary Acc: 87.49%, Attack Recall: 98.48%, Attack F1: 0.8966, Benign FPR: 25.97%, Multiclass Accuracy: **72.40%**, Multiclass Macro-F1: **0.4217** (identical across three runs after `deterministic=True`, `force_row_wise=True`).
+  - **Superseded values:** Earlier non-deterministic multiclass runs (Macro-F1 **0.4337** / 72.91% and **0.3802** / 67.52%) are **superseded** by **0.4217** (accuracy **72.40%**).
   - Side-by-side comparison with reversed split documented in `reports/hardening_results.md`.
-  - Report writer fixed: `scripts/b01_unsw_official.py` now idempotently replaces only `## Stage B1` via `replace_report_section` and cleans prior CSV rows without overwriting other report sections (verified via unit tests).
-  - **Reproducibility fix (2026-11-22):** Two production runs gave different multiclass results (macro-F1 0.4337 vs 0.3802; accuracy 72.91% vs 67.52%). Root cause: LightGBM threading non-determinism with n_jobs=-1. Fix: added `deterministic=True` and `force_row_wise=True` to both `UNSW_B1_BINARY_PARAMS` and `UNSW_B1_MULTICLASS_PARAMS`. The earlier values (0.4337 / 72.91% and 0.3802 / 67.52%) are **superseded** by the reproducible run; run three times with the new params, all three must be identical. The B1 report section will be updated after the confirmed run. `UNSW_B1_MODEL_PARAMS` in `scripts/b08_error_analysis.py` updated to match.
-  - Reproducibility unit test added: `tests/test_b01_b03b.py::test_unsw_b1_multiclass_reproducible` trains the multiclass model twice on a tiny synthetic dataset with final params and asserts identical predictions.
+  - Report writer fixed: `scripts/b01_unsw_official.py` idempotently replaces only `## Stage B1` via `replace_report_section` and cleans prior CSV rows without overwriting other report sections (verified via unit tests).
+  - Reproducibility unit test: `tests/test_b01_b03b.py::test_unsw_b1_multiclass_reproducible` trains the multiclass model twice on a tiny synthetic dataset with final params and asserts identical predictions.
 - [x] B2: Stability on CIC (5-fold stratified CV & 5 seeds)
   - 5-fold CV measured: Macro-F1 mean = 0.9695, std = 0.0048 (Target: mean >=0.90, std <=0.02 -> PASSED).
   - 5 seeds measured: Macro-F1 mean = 0.9363, std = 0.0067; Binary F1 = 0.9994 +/- 0.0000.
@@ -40,38 +40,37 @@
 - [x] B8: Error analysis for weakest classes (CIC & UNSW)
   - Target: none set; Gate status: n/a (measurement only).
   - Column labeled "Hypotheses (not tested)".
-  - "Flagged as attack at all" remains documented for CIC weak classes: 40.0% (Infiltration), 50.0% (Heartbleed), 85.6% (Bot), 91.3% (Web Attack), 99.6% (DoS Slowhttptest). UNSW B8 values are superseded pending two identical runs using the saved B1 artifact.
-  - Interpretations rewritten strictly matching each row's own confusion matrix; removed claims about Normal or Reconnaissance. Removed "as confirmed in time-block analysis" from Bot.
-  - Repeatability path: B1 now saves its seed-42 binary and multiclass estimators with fixed settings; B8 loads and validates the saved multiclass estimator instead of retraining. Two-run confirmation is pending because this workspace lacks `.venv`, data, and model artifacts.
+  - "Flagged as attack at all" documented for CIC weak classes: 40.0% (Infiltration), 50.0% (Heartbleed), 85.6% (Bot), 91.3% (Web Attack), 99.6% (DoS Slowhttptest).
+  - UNSW B8 updated using the reproducible B1 artifact: Analysis (F1: 0.0899, 94.4% flagged), Backdoor (F1: 0.0424, 94.5% flagged), Shellcode (F1: 0.3529, 97.9% flagged), Worms (F1: 0.0344, 100.0% flagged).
+  - `scripts/b08_error_analysis.py` updated (2026-12-02) to derive UNSW rare-class interpretation sentences dynamically from each row's top-3 confusion list (`replace_report_section` in-place); two-run `fc.exe` confirmation pending user rerun.
 - [x] B9: Speed and size benchmark (latency, throughput, model sizes)
   - Target: none set; Gate status: n/a (measurement only).
-  - Binary model: 0.31 MB; End-to-end dict latency = 15.10 ms (median) / 17.50 ms (p95); Model-only NumPy latency = 1.291 ms (median) / 1.473 ms (p95); Batch throughput = 295,026 flows/s (100k batch) and 26,208 flows/s (1k batch).
-  - Multiclass model: 3.31 MB; End-to-end dict latency = 25.27 ms (median) / 27.66 ms (p95); Model-only NumPy latency = 15.475 ms (median) / 17.008 ms (p95); Batch throughput = 290,663 flows/s (100k batch) and 39,116 flows/s (1k batch).
-  - Text corrected: Removed 10 Gbps and edge budget claims; noted that throughput excludes flow extraction/IO, and that single-record latency is dominated by Python/pandas DataFrame instantiation.
-  - Interpretation corrected to support the pandas-overhead explanation for binary only; the script now measures RF prediction latency with `n_jobs=1` on a deep copy. The new timing could not be collected here because `.venv`, data, and model artifacts are absent.
-  - **B9 report section restored (2026-11-22):** `## Stage B9` was missing from `reports/hardening_results.md`. Script `scripts/b09_speed_size.py` calls `remove_report_section` then appends — no code change required. Run `scripts/b09_speed_size.py` to restore; verify with `Select-String "## Stage B9" reports/hardening_results.md | Measure-Object`.
+  - Binary model (`cic_ids2017_binary_model.joblib`): 0.31 MB; End-to-end dict latency = 15.49 ms (median) / 35.47 ms (p95); Model-only NumPy latency = 1.739 ms (median) / 2.959 ms (p95); Batch throughput = 214,807 flows/s (100k) and 50,621 flows/s (1k).
+  - Multiclass model (`cic_ids2017_best_model.joblib`): 3.31 MB; End-to-end dict latency = 33.08 ms (median) / 63.48 ms (p95); Model-only NumPy latency = 20.872 ms (median) / 39.623 ms (p95); RF `n_jobs=1` copy = 4.352 ms; Batch throughput = 208,390 flows/s (100k) and 17,305 flows/s (1k).
+  - `## Stage B9` restored in `reports/hardening_results.md`.
 
-### Requested Hardening Report Follow-up (2026-11-16)
-- Updated B7 wording and diagnostic code, added measured-value-count generation, and corrected the scope of the sanity check.
-- Updated B1 to save its UNSW models and B8 to load the B1 multiclass estimator. The B8 values still require two identical runs in the project environment before being treated as valid.
-- Updated B9 benchmark code to measure a copied Random Forest with `n_jobs=1`; the timing and final regenerated report still require the project environment and artifacts.
-- Verification is pending: `.venv\Scripts\python.exe`, `data/`, and `models/` are not present in this worktree. No dependencies were installed.
-- B5/B5b are not present in this checkout, so their evaluation code cannot yet be checked or changed to reuse B1 and frozen v1 artifacts; no missing scripts or models were synthesized.
-- [ ] B10: Model comparison and report cards (LGBM, RF, Extra Trees, MLP)
-- [ ] B11: Evaluation ladder summary table and ladder.png
+- [ ] B10: Model comparison and report cards (reduced B10: LGBM, RF, Extra Trees, MLP) — unrun
+- [x] B11: Evaluation ladder summary table and `reports/figures/ladder.png` (`scripts/b11_ladder.py`)
+  - Aggregates measured numbers from `reports/hardening_results.md`, `reports/experiments_v2.csv`, and `reports/b05_unseen_results.csv` without retraining.
+  - Documents that rungs use different test sets, caps, and models (direction across regimes, not one comparable series) plus Phase B limitations.
 
-### Prototype Test Harness (Task 4, 2026-11-22) & Guarded Predict (2026-12-02)
-- [x] T1: Per-attack acceptance script ready (`scripts/t01_attack_acceptance.py` → `reports/t01_results.csv`, `tests/prototype/test_attack_acceptance.py`); 20k smoke-tested, full run pending
-- [x] T2: Stream scenarios script ready (`scripts/t02_stream_scenarios.py` → `reports/prototype_test_report.md § T2`); full run pending
-- [x] T3: Edge cases (`tests/prototype/test_edge_cases.py`: 9 passed, 3 xfailed on v1 `detect.predict` silent zero-fill)
-- [x] T4: Regression snapshot script ready (`scripts/t04_make_snapshot.py` → `tests/prototype/golden_flows.csv`, `tests/prototype/test_regression.py`); 20k smoke-tested, full run pending
+### Next Steps
+- User verification runs: `scripts/t06_guard_false_degraded.py` (5,000-record guard false-degraded check), `scripts/b08_error_analysis.py` twice with `fc.exe` comparison, and `scripts/b11_ladder.py` refresh.
+- Remaining Phase B items: **B4** (`data/raw/cic_corrected` if downloaded) and **reduced B10** (model comparison).
+- Following Phase B closure: **Phase C** (cross-dataset generalization / standardized NetFlow schema).
+
+### Prototype Test Harness & Guarded Predict
+- [x] T1: Per-attack acceptance full run complete (`scripts/t01_attack_acceptance.py` → `reports/t01_results.csv`, `tests/prototype/test_attack_acceptance.py`); T1 report section notes random-split scope vs B3/B5.
+- [x] T2: Stream scenarios full run complete (`scripts/t02_stream_scenarios.py` → `reports/prototype_test_report.md § T2`).
+- [x] T3: Edge cases (`tests/prototype/test_edge_cases.py`: 9 passed, 3 xfailed on v1 `detect.predict` silent zero-fill).
+- [x] T4: Regression snapshot full run complete (`scripts/t04_make_snapshot.py` → `tests/prototype/golden_flows.csv`, `tests/prototype/test_regression.py`).
 - [x] T5: Edge-case impact measurement (`scripts/t05_edge_measure.py` → `reports/prototype_test_report.md § Edge-case impact (T5)`): empty dict predicted `BENIGN` (0.8918); 5 random features removed changed predicted class on 9/62 (14.5%) real records (9/64 = 14.1% across all real-record probes).
+- [ ] T6: Guard false-degraded rate (`scripts/t06_guard_false_degraded.py`) — implemented, full 5,000-record run pending user execution.
 - [x] Guarded prediction wrapper (`src/guarded_detect.py`, `tests/prototype/test_guarded_detect.py`): `guarded_predict(record, allow_missing=False)` validates dict type, non-empty input, missing features, NaN/`+/-inf`/non-numeric values, extra unknown features, and extreme values (>50 training std via scaler `mean_`/`scale_`), adding `input_quality` (`"ok"`/`"degraded"`) and `issues` without modifying the input dict.
 - **Frozen v1 interface note:** `src/detect.py` is unchanged and frozen (`check_frozen.py` verified). Any future prevention/blocking module in `src/prevention/` MUST call `guarded_predict`, NOT `src.detect.predict`.
 - Operating threshold stored in `config.yaml` under `prototype.operating_threshold: 0.7623` (B6 value).
-- Run order for full prototype harness: t01 → t04 → t02, then `pytest`.
 
-### Stages B6–B9 Hardening Summary Table
+### Stages B6-B9 Summary
 | Stage / Evaluation Check | Headline Measured Result | Target | Gate Status |
 | :--- | :--- | :--- | :--- |
 | **B6: Probability Calibration** | ECE = **0.00131** (10 quantile bins on test) | none set | n/a (measurement only) |
@@ -80,9 +79,9 @@
 | **B7: Robustness (Additive Noise)** | Attack Recall = **14.47%** (1% std); Recall = **4.49%** (10% std) | none set | n/a (measurement only) |
 | **B7b: Noise Diagnostic (Multiplicative)** | Attack Recall = **97.64%** (1% noise); Recall = **85.33%** (5% noise) | none set | n/a (measurement only) |
 | **B8: Error Analysis (CIC-IDS2017)** | Infiltration (F1: 0.5714, 40% flagged), Heartbleed (F1: 0.6667, 50% flagged), Bot (F1: 0.7764, 85.6% flagged) | none set | n/a (measurement only) |
-| **B8: Error Analysis (UNSW-NB15)** | Analysis (F1: 0.0221, 94.1% flagged), Backdoor (F1: 0.0320, 95.0% flagged), Worms (F1: 0.1115, 93.2% flagged) | none set | n/a (measurement only) |
-| **B9: Binary Batch Throughput** | **295,026 flows/s** (100k batch); 26,208 flows/s (1k batch) | none set | n/a (measurement only) |
-| **B9: Model-Only Single Latency** | Binary: **1.291 ms** median; Multiclass: **15.475 ms** median | none set | n/a (measurement only) |
+| **B8: Error Analysis (UNSW-NB15)** | Analysis (F1: 0.0899, 94.4% flagged), Backdoor (F1: 0.0424, 94.5% flagged), Worms (F1: 0.0344, 100.0% flagged) | none set | n/a (measurement only) |
+| **B9: Binary Batch Throughput** | **214,807 flows/s** (100k batch); 50,621 flows/s (1k batch) | none set | n/a (measurement only) |
+| **B9: Model-Only Single Latency** | Binary: **1.739 ms** median; Multiclass: **20.872 ms** median | none set | n/a (measurement only) |
 
 ## Done (Phase A)
 - [x] **Stage 0: Environment & Raw Data Verification**

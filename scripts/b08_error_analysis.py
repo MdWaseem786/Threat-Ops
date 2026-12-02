@@ -10,7 +10,7 @@ from sklearn.metrics import classification_report, confusion_matrix, precision_r
 
 from src.config import load_config
 from src.hardening.unsw import load_and_clean_unsw_official, prepare_unsw_matrices
-from src.hardening.reporting import remove_report_section, remove_experiment_rows
+from src.hardening.reporting import replace_report_section, remove_experiment_rows
 
 REPORT = "reports/hardening_results.md"
 EXP_CSV = "reports/experiments_v2.csv"
@@ -40,11 +40,48 @@ def get_confusion_top3(y_true, y_pred, target_class_idx, class_names):
         top3.append((name, cnt, pct))
     return top3, total_samples
 
+def _join_class_names(names):
+    if not names:
+        return "other classes"
+    if len(names) == 1:
+        return names[0]
+    if len(names) == 2:
+        return f"{names[0]} and {names[1]}"
+    return ", ".join(names[:-1]) + f", and {names[-1]}"
+
+
+def _format_unsw_interpretation(cname, sup, top3):
+    """Derive UNSW interpretation mentioning only classes in this row's own top-3 confusion list."""
+    top3_names = [name for name, _, _ in top3]
+    confused_others = [name for name in top3_names if name != cname]
+    others_str = _join_class_names(confused_others if confused_others else top3_names)
+    if cname == "Worms":
+        return (
+            f"Data limit hypothesis: Extreme sample scarcity ({sup} test flows) and behavioral "
+            f"overlap lead to frequent top-3 confusion with {others_str}."
+        )
+    if cname == "Backdoor":
+        return (
+            f"Behavioral overlap hypothesis: Remote access backdoors share flow duration and "
+            f"payload volume statistics with {others_str} in their top-3 predictions."
+        )
+    if cname == "Analysis":
+        return (
+            f"Behavioral overlap hypothesis: Analysis probes share port-probing and payload "
+            f"characteristics with {others_str} in their top-3 predictions."
+        )
+    if cname == "Shellcode":
+        return (
+            f"Feature limitation hypothesis: Small binary payload bursts are confused with "
+            f"{others_str} in top-3 predictions; payload size and TCP round-trip statistics might better separate them."
+        )
+    return f"Data limit hypothesis: Minority representation with top-3 confusion involving {others_str}."
+
+
 def run_stage_b8():
     print("=" * 70)
     print("STAGE B8: ERROR ANALYSIS & WEAK CLASS ATTRIBUTION")
     print("=" * 70)
-    remove_report_section(REPORT, "## Stage B8")
     remove_experiment_rows(EXP_CSV, "B8")
     
     # -------------------------------------------------------------------------
@@ -187,16 +224,7 @@ def run_stage_b8():
         flagged_cnt_u = int(np.sum(class_preds_u != normal_idx))
         flagged_pct_u = float(flagged_cnt_u / len(class_preds_u))
         
-        if cname == "Worms":
-            interp = "Data limit hypothesis: Extreme sample scarcity (44 test flows) and behavioral similarity with scanning vectors lead to frequent confusion with Exploits."
-        elif cname == "Backdoor":
-            interp = "Behavioral overlap hypothesis: Remote access backdoors share flow duration and payload volume statistics with Exploits, Fuzzers, and DoS attacks."
-        elif cname == "Analysis":
-            interp = "Behavioral overlap hypothesis: Analysis probes share port-probing and payload characteristics with Exploits, Fuzzers, and DoS attack patterns."
-        elif cname == "Shellcode":
-            interp = "Feature limitation hypothesis: Small binary payload bursts are frequently confused with Exploits and Fuzzers; payload size and TCP round-trip statistics might better separate them."
-        else:
-            interp = "Data limit hypothesis: Extreme minority representation with overlapping session features."
+        interp = _format_unsw_interpretation(cname, sup, top3)
             
         unsw_analysis_results.append({
             "class": cname,
@@ -276,9 +304,8 @@ def write_stage_b8_report(cic_results, unsw_results, top5_cic, top5_unsw):
         ""
     ])
     
-    with open(REPORT, "a", encoding="utf-8") as f:
-        f.write("\n".join(lines))
-    print(f"Appended Stage B8 section to {REPORT}")
+    replace_report_section(REPORT, "## Stage B8", "\n".join(lines).strip())
+    print(f"Updated Stage B8 section in {REPORT}")
 
 if __name__ == "__main__":
     run_stage_b8()

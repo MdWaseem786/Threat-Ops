@@ -35,6 +35,8 @@
 > **Rare Class Analysis (Honest Reporting):**
 > In the official benchmark test set (82,332 rows), rare attack categories (`Analysis`, `Backdoor`, `Shellcode`, `Worms`) comprise tiny fractions of total traffic (e.g. Worms has only 44 instances).
 > While training on the larger 175k set improves feature representation, rare attacks remain challenging without packet-level signatures.
+>
+> **Reproducibility Note:** Earlier non-deterministic multiclass runs (Macro-F1 0.4337 and 0.3802) are superseded by **0.4217** (multiclass accuracy **72.40%**), identical across three runs with `deterministic=True` and `force_row_wise=True`.
 
 ### Generated Figures
 - `reports/figures/b01_unsw_official_binary_cm.png`
@@ -220,7 +222,7 @@ This follow-up diagnostic investigates feature distribution drift, predicted att
 ### Interpretation (not tested)
 The diagnostic metrics quantify feature shift, prediction certainty, and benign space overlap across the contiguous split boundaries. For **Bot**, the attack probabilities on test flows collapsed entirely (0.00% flagged > 0.5), and the standardized mean difference highlights substantial shift across key flow timing and volume features between the earlier training block and the late test block. This shift, combined with small overall representation in training (1,505 flows) vs. 150k benign flows, pushed test flows into regions where they are closer to the benign baseline centroid than the training attack centroid. For **DoS GoldenEye**, 72.98% of test flows remained flagged, with probability distributions reflecting partial detection rather than total collapse; however, key packet/window metrics drifted across blocks, causing a distinct subset of flows to align closer with benign profiles. These observations suggest that temporal degradation in both classes is driven by significant distribution shift across time blocks compounded by benign overlap in weak sample regimes. However, these statistics cannot establish whether the observed drift originates from evolving attack traffic tooling, variations in background network activity across the capture days, or flow-aggregation timing artifacts without verified flow timestamps.
 
-## Stages B6–B9 Hardening & Deployment Readiness Summary
+## Stages B6-B9 Summary
 
 | Stage / Evaluation Check | Headline Measured Result | Target | Gate Status |
 | :--- | :--- | :--- | :--- |
@@ -467,10 +469,10 @@ Error analysis was conducted on the weakest detection classes for both benchmark
 
 | Class | F1-Score | Recall | Test Support | Flagged as Attack at All | Top-3 Predicted Classes (Confusion) | Hypotheses (not tested) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Analysis** | 0.0899 | 16.2% | 677 | **94.4%** (639/677) | • **Exploits**: 214 (31.6%)<br>• **Analysis**: 110 (16.2%)<br>• **DoS**: 88 (13.0%) | Behavioral overlap hypothesis: Analysis probes share port-probing and payload characteristics with Exploits, Fuzzers, and DoS attack patterns. |
-| **Backdoor** | 0.0424 | 8.7% | 583 | **94.5%** (551/583) | • **Exploits**: 154 (26.4%)<br>• **Analysis**: 108 (18.5%)<br>• **DoS**: 95 (16.3%) | Behavioral overlap hypothesis: Remote access backdoors share flow duration and payload volume statistics with Exploits, Fuzzers, and DoS attacks. |
-| **Shellcode** | 0.3529 | 60.3% | 378 | **97.9%** (370/378) | • **Shellcode**: 228 (60.3%)<br>• **Exploits**: 43 (11.4%)<br>• **Fuzzers**: 34 (9.0%) | Feature limitation hypothesis: Small binary payload bursts are frequently confused with Exploits and Fuzzers; payload size and TCP round-trip statistics might better separate them. |
-| **Worms** | 0.0344 | 38.6% | 44 | **100.0%** (44/44) | • **Exploits**: 22 (50.0%)<br>• **Worms**: 17 (38.6%)<br>• **DoS**: 3 (6.8%) | Data limit hypothesis: Extreme sample scarcity (44 test flows) and behavioral similarity with scanning vectors lead to frequent confusion with Exploits. |
+| **Analysis** | 0.0899 | 16.2% | 677 | **94.4%** (639/677) | • **Exploits**: 214 (31.6%)<br>• **Analysis**: 110 (16.2%)<br>• **DoS**: 88 (13.0%) | Behavioral overlap hypothesis: Analysis probes share port-probing and payload characteristics with Exploits and DoS in their top-3 predictions. |
+| **Backdoor** | 0.0424 | 8.7% | 583 | **94.5%** (551/583) | • **Exploits**: 154 (26.4%)<br>• **Analysis**: 108 (18.5%)<br>• **DoS**: 95 (16.3%) | Behavioral overlap hypothesis: Remote access backdoors share flow duration and payload volume statistics with Exploits, Analysis, and DoS in their top-3 predictions. |
+| **Shellcode** | 0.3529 | 60.3% | 378 | **97.9%** (370/378) | • **Shellcode**: 228 (60.3%)<br>• **Exploits**: 43 (11.4%)<br>• **Fuzzers**: 34 (9.0%) | Feature limitation hypothesis: Small binary payload bursts are confused with Exploits and Fuzzers in top-3 predictions; payload size and TCP round-trip statistics might better separate them. |
+| **Worms** | 0.0344 | 38.6% | 44 | **100.0%** (44/44) | • **Exploits**: 22 (50.0%)<br>• **Worms**: 17 (38.6%)<br>• **DoS**: 3 (6.8%) | Data limit hypothesis: Extreme sample scarcity (44 test flows) and behavioral overlap lead to frequent top-3 confusion with Exploits and DoS. |
 
 > [!NOTE]
 > ### Hypotheses (not tested)
