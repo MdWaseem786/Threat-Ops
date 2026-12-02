@@ -49,14 +49,16 @@
   - Multiclass model (`cic_ids2017_best_model.joblib`): 3.31 MB; End-to-end dict latency = 33.08 ms (median) / 63.48 ms (p95); Model-only NumPy latency = 20.872 ms (median) / 39.623 ms (p95); RF `n_jobs=1` copy = 4.352 ms; Batch throughput = 208,390 flows/s (100k) and 17,305 flows/s (1k).
   - `## Stage B9` restored in `reports/hardening_results.md`.
 
-- [ ] B10: Model comparison and report cards (reduced B10: LGBM, RF, Extra Trees, MLP) — unrun
+- [ ] B10: Model comparison and report cards (reduced B10: LGBM, RF, Extra Trees, MLP)
+  - Code reviewed (`src/hardening/modelcards.py`, `scripts/b10_model_comparison.py`, `tests/test_b10_modelcards.py`); uses v1 CIC splits, 150k benign + all attack training cap, deterministic seed 42, validation 0.1%-FPR + default 0.5 thresholds, and pre-specified selection rule (highest macro-F1, 0.2-pt tie-breaker to faster model; v1 model not replaced).
+  - 20,000-row smoke run (`--max-train-rows 20000`) passed end-to-end (8 model-card directories of 11 files each verified, then smoke outputs deleted). Full run pending user execution.
 - [x] B11: Evaluation ladder summary table and `reports/figures/ladder.png` (`scripts/b11_ladder.py`)
   - Aggregates measured numbers from `reports/hardening_results.md`, `reports/experiments_v2.csv`, and `reports/b05_unseen_results.csv` without retraining.
   - Documents that rungs use different test sets, caps, and models (direction across regimes, not one comparable series) plus Phase B limitations.
 
 ### Next Steps
-- User verification runs: `scripts/t06_guard_false_degraded.py` (5,000-record guard false-degraded check), `scripts/b08_error_analysis.py` twice with `fc.exe` comparison, and `scripts/b11_ladder.py` refresh.
-- Remaining Phase B items: **B4** (`data/raw/cic_corrected` if downloaded) and **reduced B10** (model comparison).
+- User verification runs: `scripts/b10_model_comparison.py` (full reduced B10 comparison), `scripts/t06_guard_false_degraded.py` (5,000-record guard false-degraded check), `scripts/b08_error_analysis.py` twice with `fc.exe` comparison, and `scripts/b11_ladder.py` refresh.
+- Remaining Phase B items: **B4** (`data/raw/cic_corrected` if downloaded) and **reduced B10** full run.
 - Following Phase B closure: **Phase C** (cross-dataset generalization / standardized NetFlow schema).
 
 ### Prototype Test Harness & Guarded Predict
