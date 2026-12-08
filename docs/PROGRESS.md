@@ -71,6 +71,10 @@
 - [x] Guarded prediction wrapper (`src/guarded_detect.py`, `tests/prototype/test_guarded_detect.py`): `guarded_predict(record, allow_missing=False)` validates dict type, non-empty input, missing features, NaN/`+/-inf`/non-numeric values, extra unknown features, and extreme values (>50 training std via scaler `mean_`/`scale_`), adding `input_quality` (`"ok"`/`"degraded"`) and `issues` without modifying the input dict.
 - **Frozen v1 interface note:** `src/detect.py` is unchanged and frozen (`check_frozen.py` verified). Any future prevention/blocking module in `src/prevention/` MUST call `guarded_predict`, NOT `src.detect.predict`.
 - Operating threshold stored in `config.yaml` under `prototype.operating_threshold: 0.7623` (B6 value).
+- [x] Streamlit dashboard (`app/streamlit_app.py`, helpers in `src/app_helpers.py`, unit tests in `tests/test_app_helpers.py`):
+  - Five sidebar pages: **Overview** (v1, B6, B3, B5, B10, `ladder.png`), **Detect a flow** (`guarded_predict` per row on sampled test flows or uploaded CSV capped at 300 rows, top-10 scaled features), **Replay** (batch-scored `benign only`, `burst`, and `mixed 99/1` scenarios with running alert metrics), **Results** (T1 table + tiers, confusion matrices from `reports/figures/` and `reports/model_cards_v2/cic_lightgbm_*`, T3/T5/T6 sections from `reports/prototype_test_report.md`), and **Limits**.
+  - Detection-only: displays detections and metrics only, never writes to `models/`, `data/`, or `reports/`, and takes no blocking action.
+  - Headless 10-second smoke test (`streamlit run app/streamlit_app.py --server.headless true`) verified `ALIVE_AFTER_10S: True` and `/_stcore/health -> (200, 'ok')`. Run command: `.venv\Scripts\python.exe -m streamlit run app/streamlit_app.py`.
 
 ### Stages B6-B9 Summary
 | Stage / Evaluation Check | Headline Measured Result | Target | Gate Status |

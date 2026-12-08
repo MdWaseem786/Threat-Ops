@@ -82,6 +82,12 @@ Trains and evaluates on the official UNSW-NB15 benchmark, documenting rare class
 .\.venv\Scripts\python.exe scripts/train_eval_unsw.py
 ```
 
+### Step 7: Detection-Only Streamlit Dashboard
+Launches the interactive read-only detection dashboard (`app/streamlit_app.py`; displays detections and evaluation results only, takes no blocking actions):
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app/streamlit_app.py
+```
+
 ---
 
 ## 3. Running Test Suite
