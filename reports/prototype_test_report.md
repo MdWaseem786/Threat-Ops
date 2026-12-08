@@ -288,3 +288,48 @@ Measured impact of v1 `src.detect.predict()` silent zero-filling on degraded inp
 | (b) Burst | SSH-Patator | 50,483 | 20000 | 483 | 0 | 0.9896 | 25 | 11.2 |
 | (b) Burst | Web Attack | 50,321 | 20000 | 321 | 0 | 0.9782 | 21 | 9.4 |
 | (c) Mixed 99/1 | all classes | 50,000 | — | 500 | — | 1.0 | — | 11.72 |
+
+## Guard false-degraded rate (T6)
+
+Evaluated `src.guarded_detect.guarded_predict()` on **5,000** clean records from `data/processed/cic_test.parquet` (stratified by class, seed 42, at most 500 per class) using only the model's 43 feature columns.
+
+### Overall Summary
+
+| Metric | Count / Total | Rate |
+| :--- | ---: | ---: |
+| `input_quality == "degraded"` | 1 / 5,000 | 0.02% |
+| Non-empty `issues` list | 1 / 5,000 | 0.02% |
+| Degraded OR non-empty `issues` | 1 / 5,000 | 0.02% |
+
+### Issue Types Observed
+
+| Issue Type | Trigger Count |
+| :--- | ---: |
+| `extreme_value (>50 std)` | 1 |
+
+### Per-Class Breakdown
+
+| Class | Tested | Degraded | Non-Empty Issues | Degraded or Issues Rate |
+| :--- | ---: | ---: | ---: | ---: |
+| BENIGN | 490 | 0 | 0 | 0.00% |
+| Bot | 286 | 0 | 0 | 0.00% |
+| DDoS | 490 | 0 | 0 | 0.00% |
+| DoS GoldenEye | 490 | 0 | 0 | 0.00% |
+| DoS Hulk | 490 | 0 | 0 | 0.00% |
+| DoS Slowhttptest | 490 | 1 | 1 | 0.20% |
+| DoS slowloris | 490 | 0 | 0 | 0.00% |
+| FTP-Patator | 490 | 0 | 0 | 0.00% |
+| Heartbleed | 2 | 0 | 0 | 0.00% |
+| Infiltration | 5 | 0 | 0 | 0.00% |
+| PortScan | 490 | 0 | 0 | 0.00% |
+| SSH-Patator | 473 | 0 | 0 | 0.00% |
+| Web Attack | 314 | 0 | 0 | 0.00% |
+
+### Top 10 Features Triggering the 50-Std Rule
+
+| Rank | Feature | Records Triggered | Trigger Rate |
+| ---: | :--- | ---: | ---: |
+| 1 | `Flow Bytes/s` | 1 | 0.020% |
+
+> [!NOTE]
+> False-degraded rate on clean records is **0.02%** (<= 1.00%). No threshold change needed.
