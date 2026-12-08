@@ -333,3 +333,57 @@ Evaluated `src.guarded_detect.guarded_predict()` on **5,000** clean records from
 
 > [!NOTE]
 > False-degraded rate on clean records is **0.02%** (<= 1.00%). No threshold change needed.
+
+## Per-attack scorecard (T7)
+
+### Part A — Existing v1 and hardening results (read only)
+
+| Attack class | v1 precision | v1 recall | v1 F1 | test support | T1 flagged | T1 correct class | T1 verdict | B5 detection @0.1% FPR | B3 control flagged | B3 time-block flagged |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- | ---: | ---: | ---: |
+| Bot | 0.7102 | 0.8562 | 0.7764 | 292 | 0.818493 | 0.856164 | FAIL | 0.0 | 96.92% | 0.00% |
+| DDoS | 0.9992 | 0.9996 | 0.9994 | 19,202 | 0.999583 | 0.999583 | PASS | 0.635352383333073 | 99.96% | 98.76% |
+| DoS GoldenEye | 0.9891 | 0.9955 | 0.9922 | 1,543 | 1.0 | 0.995463 | PASS | 0.5204160995527902 | 100.00% | 72.98% |
+| DoS Hulk | 0.9973 | 0.9975 | 0.9974 | 25,927 | 0.99946 | 0.997532 | PASS | 0.18007937701769205 | 99.99% | not available (source: reports/hardening_results.md § Stage B3 flagged table) |
+| DoS Slowhttptest | 0.9370 | 0.9872 | 0.9615 | 784 | 1.0 | 0.987245 | PASS | 0.3366488140780413 | 99.62% | not available (source: reports/hardening_results.md § Stage B3 flagged table) |
+| DoS slowloris | 0.9913 | 0.9926 | 0.9920 | 808 | 0.997525 | 0.992574 | PASS | 0.8961931290622098 | 99.88% | not available (source: reports/hardening_results.md § Stage B3 flagged table) |
+| FTP-Patator | 0.9944 | 0.9933 | 0.9938 | 890 | 0.993258 | 0.993258 | PASS | 0.25611195413926824 | 99.89% | not available (source: reports/hardening_results.md § Stage B3 flagged table) |
+| Heartbleed | 1.0000 | 0.5000 | 0.6667 | 2 | 0.5 | 0.5 | NOT EVALUABLE | not available (source: reports/b05_unseen_results.csv) | 100.00% | 0.00% |
+| Infiltration | 1.0000 | 0.4000 | 0.5714 | 5 | 0.6 | 0.4 | NOT EVALUABLE | not available (source: reports/b05_unseen_results.csv) | 20.00% | not available (source: reports/hardening_results.md § Stage B3 flagged table) |
+| PortScan | 0.9892 | 0.9995 | 0.9943 | 13,604 | 0.999853 | 0.999485 | PASS | 0.09100204498977506 | 99.99% | 99.75% |
+| SSH-Patator | 1.0000 | 0.9379 | 0.9679 | 483 | 0.989648 | 0.937888 | PASS | 0.00807704255980118 | 99.42% | 99.46% |
+| Web Attack | 0.9832 | 0.9128 | 0.9467 | 321 | 0.978193 | 0.912773 | INCONCLUSIVE | 0.863275781614559 | 99.07% | not available (source: reports/hardening_results.md § Stage B3 flagged table) |
+
+### Part B — v1 binary model on the untouched v1 test split
+
+For each attack class with at least 100 test flows, AUROC compares that class with test BENIGN flows. Thresholds use validation BENIGN scores only; each flagged share is test attack flows at or above that threshold, with a 95% Wilson interval.
+
+| Attack class | test flows | AUROC vs BENIGN | Val threshold (0.1%) | Flagged (0.1%) [95% Wilson] | Val threshold (0.5%) | Flagged (0.5%) [95% Wilson] | Val threshold (1%) | Flagged (1%) [95% Wilson] |
+| :--- | ---: | ---: | ---: | :--- | ---: | :--- | ---: | :--- |
+| Bot | 292 | 0.998203 | 0.76229941 | 239/292 (81.85%) [77.02%, 85.85%] | 0.03148240 | 288/292 (98.63%) [96.53%, 99.47%] | 0.00975007 | 289/292 (98.97%) [97.02%, 99.65%] |
+| DDoS | 19202 | 0.999972 | 0.76229941 | 19194/19202 (99.96%) [99.92%, 99.98%] | 0.03148240 | 19202/19202 (100.00%) [99.98%, 100.00%] | 0.00975007 | 19202/19202 (100.00%) [99.98%, 100.00%] |
+| DoS GoldenEye | 1543 | 0.999935 | 0.76229941 | 1543/1543 (100.00%) [99.75%, 100.00%] | 0.03148240 | 1543/1543 (100.00%) [99.75%, 100.00%] | 0.00975007 | 1543/1543 (100.00%) [99.75%, 100.00%] |
+| DoS Hulk | 25927 | 0.999960 | 0.76229941 | 25913/25927 (99.95%) [99.91%, 99.97%] | 0.03148240 | 25924/25927 (99.99%) [99.97%, 100.00%] | 0.00975007 | 25924/25927 (99.99%) [99.97%, 100.00%] |
+| DoS Slowhttptest | 784 | 0.999664 | 0.76229941 | 784/784 (100.00%) [99.51%, 100.00%] | 0.03148240 | 784/784 (100.00%) [99.51%, 100.00%] | 0.00975007 | 784/784 (100.00%) [99.51%, 100.00%] |
+| DoS slowloris | 808 | 0.999956 | 0.76229941 | 806/808 (99.75%) [99.10%, 99.93%] | 0.03148240 | 808/808 (100.00%) [99.53%, 100.00%] | 0.00975007 | 808/808 (100.00%) [99.53%, 100.00%] |
+| FTP-Patator | 890 | 0.999954 | 0.76229941 | 884/890 (99.33%) [98.54%, 99.69%] | 0.03148240 | 890/890 (100.00%) [99.57%, 100.00%] | 0.00975007 | 890/890 (100.00%) [99.57%, 100.00%] |
+| PortScan | 13604 | 0.999904 | 0.76229941 | 13602/13604 (99.99%) [99.95%, 100.00%] | 0.03148240 | 13604/13604 (100.00%) [99.97%, 100.00%] | 0.00975007 | 13604/13604 (100.00%) [99.97%, 100.00%] |
+| SSH-Patator | 483 | 0.999782 | 0.76229941 | 478/483 (98.96%) [97.60%, 99.56%] | 0.03148240 | 482/483 (99.79%) [98.84%, 99.96%] | 0.00975007 | 482/483 (99.79%) [98.84%, 99.96%] |
+| Web Attack | 321 | 0.999808 | 0.76229941 | 314/321 (97.82%) [95.57%, 98.94%] | 0.03148240 | 319/321 (99.38%) [97.76%, 99.83%] | 0.00975007 | 321/321 (100.00%) [98.82%, 100.00%] |
+
+### Part C — Tiny-class five-fold stratified cross-validation
+
+Each flow is tested exactly once by a model that did not train on it. These classes are tiny, so their Wilson intervals are wide.
+
+| Attack class | fold 1 flagged/test | fold 2 flagged/test | fold 3 flagged/test | fold 4 flagged/test | fold 5 flagged/test | Total flagged/test | 95% Wilson interval |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| Infiltration | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run |
+| Heartbleed | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run |
+| Bot | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run |
+| Web Attack | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run |
+
+### What this does not show
+
+- One lab dataset (CIC-IDS2017).
+- One seed (42).
+- T1 verdict tiers were set after seeing v1 results.
+- No live traffic.
