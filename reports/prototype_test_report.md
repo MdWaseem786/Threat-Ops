@@ -376,10 +376,10 @@ Each flow is tested exactly once by a model that did not train on it. These clas
 
 | Attack class | fold 1 flagged/test | fold 2 flagged/test | fold 3 flagged/test | fold 4 flagged/test | fold 5 flagged/test | Total flagged/test | 95% Wilson interval |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| Infiltration | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run |
-| Heartbleed | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run |
-| Bot | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run |
-| Web Attack | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run | pending user run |
+| Infiltration | 8/8 | 3/7 | 4/7 | 5/7 | 4/7 | 24/36 | [50.33%, 79.79%] |
+| Heartbleed | 2/2 | 2/2 | 1/2 | 2/2 | 3/3 | 10/11 | [62.26%, 98.38%] |
+| Bot | 297/389 | 313/389 | 313/390 | 287/390 | 328/390 | 1538/1948 | [77.09%, 80.71%] |
+| Web Attack | 416/428 | 421/429 | 422/429 | 416/429 | 421/428 | 2096/2143 | [97.10%, 98.35%] |
 
 ### What this does not show
 
