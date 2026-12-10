@@ -85,3 +85,24 @@ phase_b:
 
 prototype:
   operating_threshold: 0.7623
+
+prevention:
+  policy_version: "simulated-v1"
+  alert_score_min: 0.00975
+  medium_score_min: 0.03148
+  alert_window_seconds: 60
+  alerts_to_block: 3
+  high_confidence_shortcut: 0.99
+  block_ttl_seconds: 600
+  max_simultaneous_blocks: 50
+  benign_misroute_fraction: 0.03
+  benign_source_count: 200
+  attacker_source_count: 20
+  burst_size: 500
+  benign_source_cidr: "192.0.2.0/24"
+  attacker_source_cidrs:
+    - "198.51.100.0/24"
+    - "203.0.113.0/24"
+  allowlist:
+    ips: []
+    cidrs: []
