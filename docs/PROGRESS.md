@@ -73,6 +73,14 @@
 - T7 verification: `pytest -q` completed with 78 passed, 3 skipped, and 4 xfailed; `check_frozen.py` passed.
 - [x] Guarded prediction wrapper (`src/guarded_detect.py`, `tests/prototype/test_guarded_detect.py`): `guarded_predict(record, allow_missing=False)` validates dict type, non-empty input, missing features, NaN/`+/-inf`/non-numeric values, extra unknown features, and extreme values (>50 training std via scaler `mean_`/`scale_`), adding `input_quality` (`"ok"`/`"degraded"`) and `issues` without modifying the input dict.
 - **Frozen v1 interface note:** `src/detect.py` is unchanged and frozen (`check_frozen.py` verified). Any future prevention/blocking module in `src/prevention/` MUST call `guarded_predict`, NOT `src.detect.predict`.
+- [x] Live containment demo (`app_live/server.py`, `app_live/static/`, `src/live_demo/`, `src/enforcers/iptables_enforcer.py`, `scripts/build_demo_flows.py`, `scripts/run_live.py`, `scripts/live_smoke.py`, `scripts/attack.sh`, `tests/test_live_demo.py`):
+  - `guarded_predict_many` added to `src/guarded_detect.py` (in-memory `n_jobs=1`, batch inference, 200-record parity verified).
+  - `data/demo/demo_flows.parquet` built (29,585 flows across 13 classes).
+  - `ContainmentController` implements risk-tiered wall-clock countdowns (`CRITICAL` 3s, `HIGH` 5s, `MEDIUM` 8s), half-delay DoS rate-limiting, TTL blocklist, allowlist protection, and `logs/live_actions.jsonl` logging.
+  - Single-page dark UI served from `app_live/static/` over `ThreadingHTTPServer` + `/api/stream` SSE with remote-IP access control.
+  - `IptablesEnforcer` (`src/enforcers/iptables_enforcer.py`) enforces dedicated `THREATOPS` chain rules on Linux when `DRY_RUN=false` and refuses non-Linux or missing `sudo -n /usr/sbin/iptables -S`.
+  - `scripts/attack.sh` triggers `/api/launch` and polls `/api/health` for 50s.
+  - Optional `THREATOPS_SOURCE=live` CSV tailer not implemented (remains replay mode).
 - Operating threshold stored in `config.yaml` under `prototype.operating_threshold: 0.7623` (B6 value).
 - [x] Simulated prevention policy and replay (`src/prevention/`, `src/pipeline.py`, `scripts/p01_simulate_prevention.py`, `scripts/p02_prevention_report.py`): policy values live under `prevention:` in config; v1 test flows are batch-scored and sent through an in-memory blocklist with an append-only audit. Source addresses use documentation ranges and are marked simulated. `DryRunEnforcer` only records “would block”; real enforcement is NOT implemented. Verification: `pytest -q` reported 93 passed, 3 skipped, 4 xfailed; `check_frozen.py` passed. The 1,000-flow replay and report completed; measured outcomes are in `reports/prevention_results.md`.
   - Next step: real packets and a lab; keep real enforcement out of this simulated stage.

@@ -108,3 +108,37 @@ Execute the fast, modular unit and smoke test suite:
 - Prevention components (`src/prevention/`) will integrate seamlessly by consuming this detection output without requiring changes to the core detection pipeline.
 - Network identifiers (`Destination Port`, `id`) are preserved in `data/processed/*_identifiers.parquet` for retrospective forensic correlation and alert generation.
 
+---
+
+## Live demo
+
+### Local start (Dry run replay)
+Ensure `data/demo/demo_flows.parquet` exists (`python scripts/build_demo_flows.py`), then start the server and open `http://127.0.0.1:8080`:
+```powershell
+.\.venv\Scripts\python.exe scripts/run_live.py
+```
+
+### VM start (Linux iptables enforcing)
+On the Linux monitor VM with passwordless `sudo -n /usr/sbin/iptables -S` configured:
+```bash
+export THREATOPS_HOST=0.0.0.0
+export THREATOPS_PORT=8080
+export DRY_RUN=false
+export THREATOPS_LAB_IFACE=enp0s8
+export THREATOPS_LAB_NET=10.10.10.0/24
+export THREATOPS_MGMT_NET=192.168.56.0/24
+export THREATOPS_SELF_IPS=10.10.10.1
+export THREATOPS_BLOCK_TTL=60
+export THREATOPS_SOURCE=replay
+python3 scripts/run_live.py
+```
+
+### Attacker VM script
+From the attacker VM (`10.10.10.2`), launch a burst and watch `/api/health` transition from `REACHABLE` to `BLOCKED`:
+```bash
+MONITOR=10.10.10.1:8080 ./scripts/attack.sh DDoS
+```
+
+### How it works
+The live demo replays benign background flows (~8 flows/s from `198.51.100.0/24`) and launched attack bursts (~15 flows/s tagged with the caller's IP, or a simulated `203.0.113.0/24` IP when launched from loopback) in micro-batches of 16 through `guarded_predict_many` on the frozen v1 CIC binary and multiclass models. Flows scoring at or above `prototype.operating_threshold` (`0.7623`) trigger a risk-tiered `ContainmentController` countdown (`CRITICAL` 3 s, `HIGH` 5 s, `MEDIUM` 8 s; DoS attacks rate-limited at half delay), stream live `status`, `log`, `alert`, `countdown`, `action`, and `blocklist` events to the single-page UI over SSE (`/api/stream`), and apply either dry-run records or dedicated `THREATOPS` chain `iptables` drops on Linux while logging every decision to `logs/live_actions.jsonl`.
+
