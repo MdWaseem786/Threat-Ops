@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ThreatOps Live Containment Demo</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-title">ThreatOps</span>
+      <span id="state-badge" class="badge badge-idle">Idle</span>
+      <span id="chip-source" class="chip">Replay</span>
+      <span id="chip-enforcement" class="chip">Dry run</span>
+      <span id="chip-models" class="chip chip-ok">Models ready</span>
+    </div>
+    <div class="controls">
+      <button id="btn-start" class="btn btn-primary" type="button">Start monitoring</button>
+      <button id="btn-stop" class="btn btn-secondary" type="button">Stop</button>
+      <button id="btn-reset" class="btn btn-danger" type="button">Reset</button>
+    </div>
+  </header>
+
+  <div id="alert-banner" class="alert-banner hidden"></div>
+
+  <main class="layout">
+    <section class="panel panel-left">
+      <h2>1. Launch an attack</h2>
+      <div id="attack-grid" class="attack-grid">
+        <div class="empty-msg">Loading attack catalog...</div>
+      </div>
+      <p id="attack-desc" class="attack-desc">Select an attack to see its description.</p>
+      <button id="btn-launch" class="btn btn-launch" type="button" disabled>Launch</button>
+
+      <div class="cmd-box">
+        <label for="vm-cmd">Attacker VM command</label>
+        <div class="cmd-row">
+          <input id="vm-cmd" type="text" readonly value="./attack.sh DDoS" />
+          <button id="btn-copy" class="btn btn-secondary btn-sm" type="button">Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel panel-center">
+      <h2>2. Live pipeline</h2>
+      <ol id="step-tracker" class="tracker">
+        <li data-step="0" class="step">Attack launched</li>
+        <li data-step="1" class="step">Traffic flowing</li>
+        <li data-step="2" class="step">ML detects</li>
+        <li data-step="3" class="step">Containing</li>
+        <li data-step="4" class="step">Blocked</li>
+      </ol>
+
+      <div class="log-header">
+        <h3>Live flow log</h3>
+        <span id="flow-count" class="muted">0 flows</span>
+      </div>
+      <div id="flow-log" class="feed feed-log">
+        <div class="empty-msg">Waiting for traffic. Choose an attack and press Launch.</div>
+      </div>
+    </section>
+
+    <section class="panel panel-right">
+      <h2>3. Containment</h2>
+
+      <h3>Active blocklist</h3>
+      <div id="blocklist-box" class="blocklist-box">
+        <div class="empty-msg">No blocked addresses.</div>
+      </div>
+
+      <h3>Alerts</h3>
+      <div id="alerts-feed" class="feed feed-compact">
+        <div class="empty-msg">Waiting for traffic. Choose an attack and press Launch.</div>
+      </div>
+
+      <h3>Prevention actions</h3>
+      <div id="actions-feed" class="feed feed-compact">
+        <div class="empty-msg">No prevention actions yet.</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
