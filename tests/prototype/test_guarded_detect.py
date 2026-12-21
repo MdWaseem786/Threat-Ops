@@ -16,7 +16,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from src import detect
-from src.guarded_detect import guarded_predict
+from src.guarded_detect import guarded_predict, guarded_predict_many
 
 MULTI_MODEL = "models/cic_ids2017_best_model.joblib"
 TEST_PARQUET = "data/processed/cic_test.parquet"
@@ -211,3 +211,24 @@ def test_clean_real_record_matches_v1_detect_predict(detector):
         assert guarded_res[key] == val
     assert guarded_res["input_quality"] == "ok"
     assert guarded_res["issues"] == []
+
+
+def test_guarded_predict_many_handles_mixed_valid_and_invalid(valid_record, detector):
+    missing = dict(valid_record)
+    del missing[detector.feature_cols[0]]
+    nan_rec = dict(valid_record)
+    nan_rec[detector.feature_cols[0]] = float("nan")
+
+    batch = [valid_record, missing, nan_rec, None, {}]
+    results = guarded_predict_many(batch, model_path=MULTI_MODEL)
+    assert len(results) == 5
+
+    single = guarded_predict(valid_record, model_path=MULTI_MODEL)
+    assert results[0]["ok"] is True
+    assert results[0]["predicted_class"] == single["predicted_class"]
+    assert abs(results[0]["confidence"] - single["confidence"]) < 1e-9
+
+    for bad in results[1:]:
+        assert bad["ok"] is False
+        assert bad["input_quality"] == "invalid"
+        assert isinstance(bad["error"], str) and len(bad["error"]) > 0

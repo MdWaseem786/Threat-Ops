@@ -106,3 +106,18 @@ prevention:
   allowlist:
     ips: []
     cidrs: []
+
+live_demo:
+  delays_seconds:
+    CRITICAL: 3.0
+    HIGH: 5.0
+    MEDIUM: 8.0
+  block_ttl_seconds: 60.0
+  max_simultaneous_blocks: 5
+  alerts_to_block: 3
+  critical_alerts_to_block: 1
+  benign_rate_hz: 8.0
+  attack_rate_hz: 15.0
+  attack_duration_seconds: 40.0
+  post_contain_seconds: 5.0
+  micro_batch_size: 16
