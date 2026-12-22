@@ -5,10 +5,27 @@
   let flowCount = 0;
   let currentStep = -1;
   let activeAlertBanner = null;
+  let blockedIps = new Set();
   let sse = null;
   let reconnectDelayMs = 1000;
 
   const $ = (id) => document.getElementById(id);
+
+  function isSourceBlocked(ev) {
+    if (!ev) return false;
+    if (ev.blocked === true || ev.dropped === true) return true;
+    if (ev.verdict === "blocked" || ev.verdict === "dropped") return true;
+    return Boolean(ev.src && blockedIps.has(ev.src));
+  }
+
+  function positionToastContainer() {
+    const container = $("toast-container");
+    const header = document.querySelector(".topbar");
+    if (!container || !header) return;
+    const rect = header.getBoundingClientRect();
+    const topPx = rect.bottom > 0 ? Math.ceil(rect.bottom) + 10 : 14;
+    container.style.top = `${topPx}px`;
+  }
 
   function fmtPct(score) {
     return `${(Number(score || 0) * 100).toFixed(1)}%`;
@@ -64,6 +81,7 @@
   }
 
   function showToast(kind, title, sub) {
+    positionToastContainer();
     const container = $("toast-container");
     const el = document.createElement("div");
     el.className = `toast ${kind === "green" ? "toast-green" : "toast-red"}`;
@@ -77,7 +95,7 @@
     container.prepend(el);
     setTimeout(() => {
       if (el.parentNode) el.parentNode.removeChild(el);
-    }, 6000);
+    }, 4000);
   }
 
   function renderBanner() {
@@ -101,14 +119,18 @@
     flowCount += 1;
     $("flow-count").textContent = `${flowCount} flows`;
 
+    const dropped = isSourceBlocked(ev);
     const row = document.createElement("div");
-    row.className = `log-row ${ev.verdict === "attack" ? "attack" : ""}`;
+    row.className = dropped ? "log-row dropped" : `log-row ${ev.verdict === "attack" ? "attack" : ""}`;
     const portTxt = ev.dst_port ? `:${ev.dst_port}` : "";
-    row.textContent = `${fmtTime(ev.ts)} | ${ev.src}${portTxt} | ${ev.label} | ${fmtPct(ev.score)}`;
+    row.textContent = dropped
+      ? `${fmtTime(ev.ts)} | ${ev.src}${portTxt} | DROPPED (blocked)`
+      : `${fmtTime(ev.ts)} | ${ev.src}${portTxt} | ${ev.label} | ${fmtPct(ev.score)}`;
     box.prepend(row);
     while (box.children.length > MAX_LOG_LINES) {
       box.removeChild(box.lastChild);
     }
+    if (dropped) return;
     if (ev.verdict === "attack" && currentStep < 2) {
       setTracker(2, false);
     } else if (currentStep < 1) {
@@ -117,6 +139,7 @@
   }
 
   function prependAlert(ev) {
+    if (isSourceBlocked(ev)) return;
     const box = $("alerts-feed");
     const empty = box.querySelector(".empty-msg");
     if (empty) empty.remove();
@@ -169,14 +192,18 @@
     if (ev.action === "RATE_LIMIT") {
       setTracker(3, false);
     } else if (ev.action === "BLOCK") {
+      if (ev.src) blockedIps.add(ev.src);
       activeAlertBanner = null;
       renderBanner();
       setTracker(4, true);
       showToast("green", "CONTAINED", `${ev.src} blocked (${ev.attack})`);
+    } else if ((ev.action === "UNBLOCK" || ev.action === "EXPIRE") && ev.src) {
+      blockedIps.delete(ev.src);
     }
   }
 
   function renderBlocklist(entries) {
+    blockedIps = new Set((entries || []).map((entry) => entry.ip).filter(Boolean));
     const box = $("blocklist-box");
     box.innerHTML = "";
     if (!entries || entries.length === 0) {
@@ -262,6 +289,7 @@
   function clearFeeds() {
     flowCount = 0;
     activeAlertBanner = null;
+    blockedIps.clear();
     renderBanner();
     $("flow-count").textContent = "0 flows";
     $("flow-log").innerHTML = `<div class="empty-msg">Waiting for traffic. Choose an attack and press Launch.</div>`;
@@ -278,6 +306,7 @@
     sse.addEventListener("alert", (e) => prependAlert(JSON.parse(e.data)));
     sse.addEventListener("countdown", (e) => {
       const d = JSON.parse(e.data);
+      if (isSourceBlocked(d)) return;
       if (activeAlertBanner && activeAlertBanner.src === d.src) {
         activeAlertBanner.secondsLeft = d.seconds_left;
         renderBanner();
@@ -316,6 +345,8 @@
       fetch("/api/attacks").then((r) => r.json()),
       fetch("/api/state").then((r) => r.json()),
     ]);
+    window.addEventListener("resize", positionToastContainer);
+    positionToastContainer();
     renderAttacks(attResp.attacks || []);
     updateStatus(stResp);
     renderBlocklist(stResp.blocklist || []);

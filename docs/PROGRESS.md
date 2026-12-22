@@ -77,7 +77,7 @@
   - `guarded_predict_many` added to `src/guarded_detect.py` (in-memory `n_jobs=1`, batch inference, 200-record parity verified).
   - `data/demo/demo_flows.parquet` built (29,585 flows across 13 classes).
   - `ContainmentController` implements risk-tiered wall-clock countdowns (`CRITICAL` 3s, `HIGH` 5s, `MEDIUM` 8s), half-delay DoS rate-limiting, TTL blocklist, allowlist protection, and `logs/live_actions.jsonl` logging.
-  - Single-page dark UI served from `app_live/static/` over `ThreadingHTTPServer` + `/api/stream` SSE with remote-IP access control.
+  - Single-page dark UI served from `app_live/static/` over `ThreadingHTTPServer` + `/api/stream` SSE with remote-IP access control; polished popup positioning (centred below header, 4s auto-dismiss), dark-theme scrollbars, and muted strike-through `DROPPED (blocked)` log rows with alert suppression for blocked sources (verified via `pytest -q` and `scripts/live_smoke.py`).
   - `IptablesEnforcer` (`src/enforcers/iptables_enforcer.py`) enforces dedicated `THREATOPS` chain rules on Linux when `DRY_RUN=false` and refuses non-Linux or missing `sudo -n /usr/sbin/iptables -S`.
   - `scripts/attack.sh` triggers `/api/launch` and polls `/api/health` for 50s.
   - Optional `THREATOPS_SOURCE=live` CSV tailer not implemented (remains replay mode).
