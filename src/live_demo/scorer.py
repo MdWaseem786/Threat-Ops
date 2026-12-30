@@ -9,7 +9,10 @@ MULTICLASS_MODEL_PATH = "models/cic_ids2017_best_model.joblib"
 
 
 class LiveScorer:
-    """Scores flow micro-batches via guarded_predict_many on v1 binary + multiclass models."""
+    """Scores flow micro-batches via guarded_predict_many on v1 binary + multiclass models.
+
+    Isolation Forest is intentionally NOT enabled in this runtime.
+    """
 
     def __init__(
         self,
@@ -42,16 +45,40 @@ class LiveScorer:
 
         scored: List[Dict[str, Any]] = []
         for item, b_res, m_res in zip(items, bin_results, multi_results):
+            rec = item["record"]
+            raw_proto = rec.get("Protocol")
+            protocol = str(raw_proto) if raw_proto not in (None, "") else None
+            raw_sport = rec.get("Source Port")
+            src_port = int(raw_sport) if raw_sport not in (None, "") else None
+            dst_port = int(rec.get("Destination Port", item.get("dst_port", 0)) or 0)
+            dst_label = str(item.get("dst_label", "ThreatOps monitor"))
+            launched_from = str(item.get("launched_from", "browser"))
+            simulated = bool(item.get("simulated", False))
+
             if not b_res.get("ok", False) or not m_res.get("ok", False):
                 err = b_res.get("error") or m_res.get("error") or "invalid record"
+                issues = list(b_res.get("issues", [])) or [err]
                 scored.append({
-                    **item,
+                    "src_ip": item["src_ip"],
+                    "src_port": src_port,
+                    "dst_label": dst_label,
+                    "dst_port": dst_port,
+                    "protocol": protocol,
+                    "launched_from": launched_from,
+                    "simulated": simulated,
+                    "true_label": item.get("true_label", ""),
                     "ok": False,
                     "error": err,
+                    "bin_score": 0.0,
+                    "threshold": self.operating_threshold,
+                    "rf_label": None,
+                    "final_label": "INVALID",
                     "score": 0.0,
                     "is_attack": False,
                     "label": "INVALID",
                     "verdict": "invalid",
+                    "input_quality": "invalid",
+                    "issues": issues,
                 })
                 continue
 
@@ -60,24 +87,41 @@ class LiveScorer:
             else:
                 bin_score = round(max(0.0, 1.0 - float(b_res["confidence"])), 4)
 
+            is_degraded = (
+                b_res.get("input_quality") == "degraded"
+                or m_res.get("input_quality") == "degraded"
+            )
+            issues = list(dict.fromkeys(list(b_res.get("issues", [])) + list(m_res.get("issues", []))))
+            input_quality = "degraded" if is_degraded else "ok"
+
             is_attack = bin_score >= self.operating_threshold
-            multi_cls = str(m_res["predicted_class"])
+            rf_label = str(m_res["predicted_class"])
             if is_attack:
-                label = "Suspicious (unclassified)" if multi_cls == "BENIGN" else multi_cls
+                final_label = "Suspicious (unclassified)" if rf_label == "BENIGN" else rf_label
                 verdict = "attack"
             else:
-                label = "BENIGN"
+                final_label = "BENIGN"
                 verdict = "normal"
 
             scored.append({
                 "src_ip": item["src_ip"],
-                "simulated": item.get("simulated", False),
+                "src_port": src_port,
+                "dst_label": dst_label,
+                "dst_port": dst_port,
+                "protocol": protocol,
+                "launched_from": launched_from,
+                "simulated": simulated,
                 "true_label": item.get("true_label", ""),
-                "dst_port": item.get("dst_port", 0),
                 "ok": True,
+                "bin_score": bin_score,
+                "threshold": self.operating_threshold,
+                "rf_label": rf_label,
+                "final_label": final_label,
                 "score": bin_score,
                 "is_attack": is_attack,
-                "label": label,
+                "label": final_label,
                 "verdict": verdict,
+                "input_quality": input_quality,
+                "issues": issues,
             })
         return scored

@@ -1,0 +1,37 @@
+{
+ "dataset": "CIC-IDS2017 untouched test split, 374,728 flows",
+ "threshold": 0.7623,
+ "comparison": [
+  {"model":"LightGBM","best":true,"binary_accuracy":99.889,"precision":99.48,"recall":99.87,"f1":0.9967,"macro_f1":0.9529,"multi_accuracy":99.85,"latency_binary_ms":2.37,"latency_multi_ms":0.66},
+  {"model":"Random Forest","binary_accuracy":99.83,"precision":null,"recall":99.46,"f1":0.9949,"macro_f1":0.9289,"multi_accuracy":99.82,"latency_binary_ms":2.47,"latency_multi_ms":2.65},
+  {"model":"Extra Trees","binary_accuracy":99.11,"precision":null,"recall":95.25,"f1":0.9732,"macro_f1":0.8380,"multi_accuracy":99.10,"latency_binary_ms":2.77,"latency_multi_ms":2.67},
+  {"model":"MLP (128, 64)","binary_accuracy":97.55,"precision":null,"recall":86.13,"f1":0.9231,"macro_f1":0.8138,"multi_accuracy":97.12,"latency_binary_ms":0.23,"latency_multi_ms":0.29},
+  {"model":"Isolation Forest","status":"not_built","binary_accuracy":null,"precision":null,"recall":null,"f1":null,"macro_f1":null,"multi_accuracy":null,"latency_binary_ms":null,"latency_multi_ms":null}
+ ],
+ "deployed": [
+  {"model":"LightGBM binary, threshold 0.7623","accuracy":99.90,"precision":99.53,"recall":99.843,"f1":0.9969,"note":"False-alarm rate 0.097%, calibration error 0.00131"},
+  {"model":"Random Forest multiclass, 13 classes","accuracy":null,"precision":null,"recall":null,"f1":null,"note":"Macro-F1 0.9122, weighted-F1 0.9984"}
+ ],
+ "per_class": [
+  {"class":"BENIGN","support":310867,"precision":0.9994,"recall":0.9987,"f1":0.9990,"flagged":"False-alarm rate 0.097%","tactic":"Baseline traffic","technique":"None"},
+  {"class":"DDoS","support":19202,"precision":0.9992,"recall":0.9996,"f1":0.9994,"flagged":"99.96%","tactic":"Impact","technique":"T1498 Network Denial of Service"},
+  {"class":"DoS Hulk","support":25927,"precision":0.9973,"recall":0.9975,"f1":0.9974,"flagged":"99.95%","tactic":"Impact","technique":"T1498 / T1499"},
+  {"class":"DoS GoldenEye","support":1543,"precision":0.9891,"recall":0.9955,"f1":0.9922,"flagged":"100.00%","tactic":"Impact","technique":"T1498 / T1499"},
+  {"class":"DoS Slowhttptest","support":784,"precision":0.9370,"recall":0.9872,"f1":0.9615,"flagged":"100.00%","tactic":"Impact","technique":"T1499 Endpoint Denial of Service"},
+  {"class":"DoS slowloris","support":808,"precision":0.9913,"recall":0.9926,"f1":0.9920,"flagged":"99.75%","tactic":"Impact","technique":"T1499 Endpoint Denial of Service"},
+  {"class":"PortScan","support":13604,"precision":0.9892,"recall":0.9995,"f1":0.9943,"flagged":"99.99%","tactic":"Reconnaissance","technique":"T1595 Active Scanning"},
+  {"class":"FTP-Patator","support":890,"precision":0.9944,"recall":0.9933,"f1":0.9938,"flagged":"99.33%","tactic":"Credential Access","technique":"T1110 Brute Force"},
+  {"class":"SSH-Patator","support":483,"precision":1.0000,"recall":0.9379,"f1":0.9679,"flagged":"98.96%","tactic":"Credential Access","technique":"T1110 Brute Force"},
+  {"class":"Web Attack","support":321,"precision":0.9832,"recall":0.9128,"f1":0.9467,"flagged":"97.82%","tactic":"Initial Access","technique":"T1190 Exploit Public-Facing Application"},
+  {"class":"Bot","support":292,"precision":0.7102,"recall":0.8562,"f1":0.7764,"flagged":"81.85%","tactic":"Command and Control","technique":"T1071 Application Layer Protocol"},
+  {"class":"Infiltration","support":5,"precision":1.0000,"recall":0.4000,"f1":0.5714,"flagged":"60.00%","tactic":"Lateral Movement","technique":"Approximate; no single technique fits"},
+  {"class":"Heartbleed","support":2,"precision":1.0000,"recall":0.5000,"f1":0.6667,"flagged":"50.00%","tactic":"Initial Access","technique":"T1190 Exploit Public-Facing Application"}
+ ],
+ "stress": [
+  {"test":"Time-ordered split, attack recall","value":"92.38% (random split 99.95%)"},
+  {"test":"Unseen attack type, mean detection at 0.1% false alarms","value":"37.9%"},
+  {"test":"1% additive noise, attack recall","value":"14.47%"},
+  {"test":"1% relative noise, attack recall","value":"97.64%"},
+  {"test":"UNSW-NB15 official split, benign false-alarm rate","value":"25.97%"}
+ ]
+}

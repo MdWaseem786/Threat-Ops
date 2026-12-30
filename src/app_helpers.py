@@ -187,7 +187,14 @@ def read_b6_operating_point(
     for level in ("LOW", "MEDIUM", "HIGH"):
         m = re.search(rf"-\s*\*\*{level} Severity:\*\*\s*(.+)", sec)
         if m:
-            severity_bands.append({"level": level, "rule": m.group(1).strip()})
+            rule_clean = (
+                m.group(1)
+                .strip()
+                .replace("\\ge", ">=")
+                .replace("\\le", "<=")
+                .replace("$", "")
+            )
+            severity_bands.append({"level": level, "rule": rule_clean})
 
     return {
         "ok": True,

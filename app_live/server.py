@@ -53,7 +53,6 @@ def _parse_bool_env(val: Optional[str], default: bool = True) -> bool:
 def _select_enforcer(dry_run: bool, lab_iface: str, lab_net: str, mgmt_net: str, self_ips: List[str]) -> Enforcer:
     if dry_run:
         return DryRunEnforcer()
-    # Real firewall enforcement (M3)
     from src.enforcers.iptables_enforcer import IptablesEnforcer
     return IptablesEnforcer(
         lab_iface=lab_iface,
@@ -69,10 +68,7 @@ def build_runtime_from_env() -> tuple[LiveDemoRuntime, AccessPolicy, str, int]:
     port = int(os.environ.get("THREATOPS_PORT", "8080"))
     dry_run = _parse_bool_env(os.environ.get("DRY_RUN"), default=True)
     lab_iface = os.environ.get("THREATOPS_LAB_IFACE", "enp0s8")
-    source_mode = os.environ.get("THREATOPS_SOURCE", "replay").strip().lower()
-    if source_mode not in ("replay", "live"):
-        raise ValueError(f"Invalid THREATOPS_SOURCE={source_mode!r}; expected 'replay' or 'live'")
-
+    target_label = os.environ.get("THREATOPS_TARGET_LABEL", "ThreatOps monitor").strip() or "ThreatOps monitor"
     mgmt_net = os.environ.get("THREATOPS_MGMT_NET", "192.168.56.0/24")
     lab_net = os.environ.get("THREATOPS_LAB_NET", "10.10.10.0/24")
     self_ips_raw = os.environ.get("THREATOPS_SELF_IPS", "")
@@ -85,8 +81,10 @@ def build_runtime_from_env() -> tuple[LiveDemoRuntime, AccessPolicy, str, int]:
     runtime = LiveDemoRuntime(
         config=config,
         enforcer=enforcer,
-        source_mode=source_mode,
+        source_mode="replay",
         mgmt_net=mgmt_net,
+        lab_net=lab_net,
+        target_label=target_label,
         self_ips=self_ips,
         block_ttl_override=block_ttl,
     )
@@ -114,7 +112,6 @@ class LiveHTTPServer(ThreadingHTTPServer):
         self.heartbeat_seconds = float(heartbeat_seconds)
         super().__init__(server_address, LiveRequestHandler)
 
-
     def handle_error(self, request, client_address) -> None:
         exc = sys.exc_info()[1]
         if isinstance(exc, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)):
@@ -126,7 +123,7 @@ class LiveRequestHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, format: str, *args: Any) -> None:
-        return  # Keep terminal output quiet
+        return
 
     def _remote_ip(self) -> str:
         return str(self.client_address[0])
@@ -182,6 +179,18 @@ class LiveRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _serve_benchmarks(self) -> None:
+        path = (self.server.static_dir / "benchmarks.json").resolve()
+        if not path.is_file():
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "benchmarks.json not found"})
+            return
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"invalid benchmarks.json: {exc}"})
+            return
+        self._send_json(HTTPStatus.OK, payload)
+
     def _serve_sse(self) -> None:
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -191,15 +200,17 @@ class LiveRequestHandler(BaseHTTPRequestHandler):
 
         q = self.server.runtime.bus.subscribe()
         try:
-            # Send initial status + blocklist snapshot immediately
             state = self.server.runtime.get_state()
             init_frames = [
                 ("status", {
                     "state": state["state"],
                     "source_mode": state["source_mode"],
                     "enforcement": state["enforcement"],
+                    "target_label": state["target_label"],
+                    "threshold": state["threshold"],
                 }),
                 ("blocklist", {"entries": state["blocklist"]}),
+                ("state", state),
             ]
             for ev_type, payload in init_frames:
                 frame = f"event: {ev_type}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n".encode("utf-8")
@@ -231,6 +242,9 @@ class LiveRequestHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/state":
             self._send_json(HTTPStatus.OK, self.server.runtime.get_state())
+            return
+        if path == "/api/benchmarks":
+            self._serve_benchmarks()
             return
         if path == "/api/stream":
             self._serve_sse()
@@ -270,7 +284,6 @@ class LiveRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": "missing 'attack' string"})
                 return
             try:
-                # Source IP strictly comes from remote_ip; never accept client-supplied source IP
                 res = self.server.runtime.launch(attack, remote_ip=self._remote_ip())
                 self._send_json(HTTPStatus.OK, res)
             except ValueError as exc:

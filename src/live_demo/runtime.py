@@ -1,13 +1,11 @@
-"""Runtime coordinator linking replay/live source, scorer, controller, and SSE bus."""
+"""Runtime coordinator linking replay source, scorer, controller, and SSE bus."""
 import ipaddress
 import threading
-import time
-from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from src.config import load_config
 from src.live_demo.bus import EventBus
-from src.live_demo.controller import ContainmentController, RISK_MAP
+from src.live_demo.controller import ContainmentController, RISK_MAP, iso_now_ms
 from src.live_demo.replay import ReplaySource
 from src.live_demo.scorer import LiveScorer
 from src.prevention.allowlist import Allowlist
@@ -39,6 +37,8 @@ class LiveDemoRuntime:
         enforcer: Optional[Enforcer] = None,
         source_mode: str = "replay",
         mgmt_net: str = "192.168.56.0/24",
+        lab_net: str = "10.10.10.0/24",
+        target_label: str = "ThreatOps monitor",
         self_ips: Optional[List[str]] = None,
         block_ttl_override: Optional[float] = None,
         live_actions_path: str = "logs/live_actions.jsonl",
@@ -48,7 +48,10 @@ class LiveDemoRuntime:
         if block_ttl_override is not None:
             self.config.setdefault("live_demo", {})["block_ttl_seconds"] = float(block_ttl_override)
 
-        # Build allowlist with loopback + mgmt net + self IPs + config allowlist
+        self.lab_network = ipaddress.ip_network(lab_net, strict=False)
+        self.target_label = target_label
+        self.threshold = float(self.config["prototype"]["operating_threshold"])
+
         allow_cfg = {
             "prevention": {
                 "allowlist": {
@@ -65,8 +68,8 @@ class LiveDemoRuntime:
         self.bus = EventBus()
         self.enforcer = enforcer if enforcer is not None else DryRunEnforcer()
         self.enforcement_label = "Dry run" if isinstance(self.enforcer, DryRunEnforcer) else "Enforcing"
-        self.source_mode = source_mode
-        self.source_label = "Replay" if source_mode == "replay" else "Live capture"
+        self.source_mode = "replay"
+        self.source_label = "Replay"
 
         live_cfg = self.config.get("live_demo", {})
         self.micro_batch_size = int(live_cfg.get("micro_batch_size", 16))
@@ -77,15 +80,14 @@ class LiveDemoRuntime:
             post_contain_seconds=float(live_cfg.get("post_contain_seconds", 5.0)),
             seed=int(self.config.get("seed", 42)),
         )
-        self.scorer = LiveScorer(
-            operating_threshold=float(self.config["prototype"]["operating_threshold"])
-        )
+        self.scorer = LiveScorer(operating_threshold=self.threshold)
         self.controller = ContainmentController(
             config=self.config,
             enforcer=self.enforcer,
             allowlist=allowlist,
             live_actions_path=live_actions_path,
             audit_log=audit_log,
+            target_label=target_label,
         )
 
         self._lock = threading.Lock()
@@ -94,6 +96,8 @@ class LiveDemoRuntime:
         self._stop_event = threading.Event()
         self._worker_thread: Optional[threading.Thread] = None
         self._sim_ip_counter = 10
+        self._last_injected: Optional[Dict[str, Any]] = None
+        self._last_detection: Optional[Dict[str, Any]] = None
 
     def _compute_state(self) -> str:
         if not self._running:
@@ -117,20 +121,17 @@ class LiveDemoRuntime:
                 "state": new_state,
                 "source_mode": self.source_label,
                 "enforcement": self.enforcement_label,
+                "target_label": self.target_label,
+                "threshold": self.threshold,
             },
         )
 
     def _emit_controller_events(self, emitted: Dict[str, List[Dict[str, Any]]]) -> None:
-        for ev in emitted["alert"]:
-            self.bus.publish("alert", ev)
-        for ev in emitted["countdown"]:
-            self.bus.publish("countdown", ev)
-        for ev in emitted["action"]:
-            self.bus.publish("action", ev)
-            if ev["action"] == "BLOCK":
-                self.source.mark_contained(ev["src"])
-        for ev in emitted["blocklist"]:
-            self.bus.publish("blocklist", ev)
+        for ev_type in ("alert", "countdown", "rate_limit", "block", "unblock", "expire", "action", "blocklist"):
+            for ev in emitted.get(ev_type, []):
+                self.bus.publish(ev_type, ev)
+                if ev_type == "action" and ev.get("action") == "BLOCK":
+                    self.source.mark_contained(ev["src"])
         if any(emitted.values()):
             self._publish_status()
 
@@ -157,37 +158,69 @@ class LiveDemoRuntime:
         self._publish_status()
         return self.get_state()
 
-    def _allocate_caller_ip(self, remote_ip: str) -> tuple[str, bool]:
+    def _allocate_caller_ip(self, remote_ip: str) -> tuple[str, bool, str]:
         parsed = ipaddress.ip_address(remote_ip)
-        if parsed.is_loopback:
-            with self._lock:
-                host_octet = 10 + ((self._sim_ip_counter - 10) % 240)
-                self._sim_ip_counter += 1
-            return f"203.0.113.{host_octet}", True
-        return str(parsed), False
+        if parsed in self.lab_network:
+            return str(parsed), False, "attacker_vm"
+        with self._lock:
+            host_octet = 10 + ((self._sim_ip_counter - 10) % 240)
+            self._sim_ip_counter += 1
+        return f"203.0.113.{host_octet}", True, "browser"
 
     def launch(self, attack_name: str, remote_ip: str) -> Dict[str, Any]:
         if attack_name not in self.source.attack_classes:
             raise ValueError(f"Unknown attack class: {attack_name!r}")
         if not self._running:
             self.start()
-        src_ip, simulated = self._allocate_caller_ip(remote_ip)
+        src_ip, simulated, launched_from = self._allocate_caller_ip(remote_ip)
         self.source.launch_burst(attack_name, src_ip=src_ip, simulated=simulated)
-        return {"launched": attack_name, "src": src_ip, "simulated": simulated}
+        risk = RISK_MAP.get(attack_name, "MEDIUM")
+        with self._lock:
+            self._last_injected = {
+                "ts": iso_now_ms(),
+                "attack": attack_name,
+                "src_ip": src_ip,
+                "src_port": None,
+                "dst_label": self.target_label,
+                "dst_port": None,
+                "protocol": None,
+                "launched_from": launched_from,
+                "simulated": simulated,
+                "risk": risk,
+                "delay_s": self.controller.delays[risk],
+                "mode": self.source_label,
+            }
+        self.bus.publish("inject", dict(self._last_injected))
+        return {
+            "launched": attack_name,
+            "src": src_ip,
+            "simulated": simulated,
+            "launched_from": launched_from,
+        }
 
     def unblock(self, ip: str) -> Dict[str, Any]:
-        removed = self.controller.unblock(ip)
+        result = self.controller.unblock_with_event(ip)
+        removed = bool(result["removed"])
+        ev = result["event"]
         entries = self.controller.blocklist_entries()
         self.bus.publish("blocklist", {"entries": entries})
-        snap = self.controller.snapshot()
-        if removed and snap["actions"]:
-            self.bus.publish("action", snap["actions"][0])
+        if removed and ev is not None:
+            self.bus.publish("unblock", ev)
+            self.bus.publish("action", ev)
         self._publish_status()
-        return {"unblocked": ip, "removed": removed, "entries": entries}
+        return {
+            "unblocked": ip,
+            "removed": removed,
+            "enforcement": ev["enforcement"] if ev else None,
+            "entries": entries,
+        }
 
     def reset(self) -> Dict[str, Any]:
         self.source.reset()
         self.controller.reset()
+        with self._lock:
+            self._last_injected = None
+            self._last_detection = None
         self.bus.publish("blocklist", {"entries": []})
         self._publish_status()
         return self.get_state()
@@ -206,10 +239,18 @@ class LiveDemoRuntime:
 
     def get_state(self) -> Dict[str, Any]:
         snap = self.controller.snapshot()
+        with self._lock:
+            last_inj = dict(self._last_injected) if self._last_injected else None
+            last_det = dict(self._last_detection) if self._last_detection else None
         return {
             "state": self._compute_state(),
             "source_mode": self.source_label,
             "enforcement": self.enforcement_label,
+            "target_label": self.target_label,
+            "threshold": self.threshold,
+            "last_injected": last_inj,
+            "last_detection": last_det,
+            "active_containment": snap["last_containment"],
             "alerts": snap["alerts"],
             "actions": snap["actions"],
             "blocklist": snap["blocklist"],
@@ -219,20 +260,60 @@ class LiveDemoRuntime:
         while not self._stop_event.is_set():
             batch = self.source.next_batch(max_items=self.micro_batch_size)
             if batch:
+                for it in batch:
+                    it["dst_label"] = self.target_label
+                    if "launched_from" not in it:
+                        it["launched_from"] = "browser" if it.get("simulated", True) else "attacker_vm"
                 scored = self.scorer.score_batch(batch)
                 for item in scored:
-                    ts = datetime.now(timezone.utc).isoformat()
-                    self.bus.publish(
-                        "log",
-                        {
-                            "ts": ts,
-                            "src": item["src_ip"],
-                            "dst_port": item["dst_port"],
-                            "verdict": item["verdict"],
-                            "label": item["label"],
-                            "score": item["score"],
-                        },
-                    )
+                    ts = iso_now_ms()
+                    src_ip = str(item["src_ip"])
+                    dst_port = int(item.get("dst_port", 0) or 0)
+                    is_blocked = self.controller.blocklist.contains(src_ip, self.controller.clock())
+                    risk = RISK_MAP.get(str(item.get("label", "")), "MEDIUM") if item.get("is_attack") else None
+
+                    with self._lock:
+                        inj_src = self._last_injected["src_ip"] if self._last_injected else None
+                        if inj_src == src_ip:
+                            self._last_injected["dst_port"] = dst_port or self._last_injected.get("dst_port")
+                            self._last_injected["src_port"] = item.get("src_port")
+                            self._last_injected["protocol"] = item.get("protocol")
+                            launched_from = self._last_injected["launched_from"]
+                        else:
+                            launched_from = str(item.get("launched_from", "browser"))
+
+                    item["launched_from"] = launched_from
+                    log_payload = {
+                        "ts": ts,
+                        "src": src_ip,
+                        "src_ip": src_ip,
+                        "src_port": item.get("src_port"),
+                        "dst_label": item.get("dst_label", self.target_label),
+                        "dst_port": dst_port,
+                        "protocol": item.get("protocol"),
+                        "launched_from": launched_from,
+                        "simulated": bool(item.get("simulated", False)),
+                        "bin_score": item.get("bin_score", item.get("score", 0.0)),
+                        "threshold": item.get("threshold", self.threshold),
+                        "rf_label": item.get("rf_label"),
+                        "final_label": item.get("final_label", item.get("label")),
+                        "input_quality": item.get("input_quality", "ok"),
+                        "issues": list(item.get("issues", [])),
+                        "risk": risk,
+                        "verdict": item["verdict"],
+                        "label": item["label"],
+                        "score": item["score"],
+                        "blocked": is_blocked,
+                    }
+                    self.bus.publish("log", log_payload)
+
+                    if not is_blocked and item.get("is_attack"):
+                        with self._lock:
+                            self._last_detection = dict(log_payload)
+                    elif self._last_detection is None and item.get("ok"):
+                        with self._lock:
+                            self._last_detection = dict(log_payload)
+
                     emitted = self.controller.handle_detection(item)
                     self._emit_controller_events(emitted)
             emitted_tick = self.controller.tick()

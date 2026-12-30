@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ThreatOps Live Containment Demo</title>
+  <title>ThreatOps — Live Response &amp; Benchmarks</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
@@ -15,22 +15,29 @@
       <span id="chip-enforcement" class="chip">Dry run</span>
       <span id="chip-models" class="chip chip-ok">Models ready</span>
     </div>
-    <div class="controls">
-      <button id="btn-start" class="btn btn-primary" type="button">Start monitoring</button>
-      <button id="btn-stop" class="btn btn-secondary" type="button">Stop</button>
-      <button id="btn-reset" class="btn btn-danger" type="button">Reset</button>
+    <div class="topbar-right">
+      <span id="live-clock" class="clock tabular">--:--:--</span>
+      <div class="controls">
+        <button id="btn-start" class="btn btn-primary" type="button">Start monitoring</button>
+        <button id="btn-stop" class="btn btn-secondary" type="button">Stop</button>
+        <button id="btn-reset" class="btn btn-danger" type="button">Reset</button>
+      </div>
     </div>
   </header>
 
+  <nav class="tabbar" role="tablist" aria-label="Dashboard views">
+    <button id="tab-live" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="view-live">Live Response</button>
+    <button id="tab-benchmarks" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="view-benchmarks">Benchmarks</button>
+  </nav>
+
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <div id="alert-banner" class="alert-banner hidden" role="status"></div>
 
-  <div id="alert-banner" class="alert-banner hidden"></div>
-
-  <main class="layout">
-    <section class="panel panel-left">
-      <h2>1. Launch an attack</h2>
-      <div id="attack-grid" class="attack-grid">
-        <div class="empty-msg">Loading attack catalog...</div>
+  <main id="view-live" class="layout" role="tabpanel" aria-labelledby="tab-live">
+    <aside class="panel panel-left">
+      <h2 class="panel-title">Launch an attack</h2>
+      <div id="attack-groups" class="attack-groups">
+        <div class="empty-msg">Waiting for attack catalog...</div>
       </div>
       <p id="attack-desc" class="attack-desc">Select an attack to see its description.</p>
       <button id="btn-launch" class="btn btn-launch" type="button" disabled>Launch</button>
@@ -38,49 +45,203 @@
       <div class="cmd-box">
         <label for="vm-cmd">Attacker VM command</label>
         <div class="cmd-row">
-          <input id="vm-cmd" type="text" readonly value="./attack.sh DDoS" />
+          <input id="vm-cmd" type="text" readonly value='./attack.sh "DDoS"' />
           <button id="btn-copy" class="btn btn-secondary btn-sm" type="button">Copy</button>
         </div>
       </div>
+    </aside>
+
+    <section class="center-col">
+      <div class="stages-row">
+        <!-- Stage 1 -->
+        <article id="stage-1" class="stage-card stage-idle">
+          <div class="stage-head">
+            <span class="stage-num">1</span>
+            <h3>Attack Injected</h3>
+            <span id="s1-state" class="stage-pill">Idle</span>
+          </div>
+          <div class="stage-body">
+            <div class="kv-grid">
+              <span class="kv-k">Time</span><span id="s1-time" class="kv-v tabular">—</span>
+              <span class="kv-k">Attack</span><span id="s1-attack" class="kv-v">—</span>
+              <span class="kv-k">Source</span><span id="s1-src" class="kv-v mono tabular">—</span>
+              <span class="kv-k">Destination</span><span id="s1-dst" class="kv-v mono tabular">—</span>
+              <span class="kv-k">Protocol</span><span id="s1-proto" class="kv-v muted-val">not in flow features</span>
+              <span class="kv-k">Launched from</span><span id="s1-from" class="kv-v">—</span>
+              <span class="kv-k">Mode</span><span class="kv-v"><span id="s1-mode" class="chip chip-sm">Replay</span></span>
+            </div>
+          </div>
+        </article>
+
+        <div class="stage-arrow" aria-hidden="true">→</div>
+
+        <!-- Stage 2 -->
+        <article id="stage-2" class="stage-card stage-idle">
+          <div class="stage-head">
+            <span class="stage-num">2</span>
+            <h3>ML Detection</h3>
+            <span id="s2-state" class="stage-pill">Idle</span>
+          </div>
+          <div class="stage-body">
+            <div class="score-block">
+              <div class="score-head">
+                <span class="kv-k">LightGBM attack score</span>
+                <span id="s2-score-val" class="mono tabular strong">—</span>
+              </div>
+              <div class="score-bar-track" aria-label="Binary attack probability bar">
+                <div id="s2-score-fill" class="score-bar-fill" style="width:0%"></div>
+                <div id="s2-score-marker" class="score-threshold-marker" title="Decision threshold"></div>
+              </div>
+              <div class="score-scale tabular">
+                <span>0.0</span>
+                <span id="s2-thr-label">Threshold: 0.7623</span>
+                <span>1.0</span>
+              </div>
+            </div>
+            <div class="kv-grid">
+              <span class="kv-k">Verdict</span><span id="s2-verdict" class="kv-v">—</span>
+              <span class="kv-k">Random Forest</span><span id="s2-rf" class="kv-v">—</span>
+              <span class="kv-k">Final label</span><span id="s2-final" class="kv-v strong">—</span>
+              <span class="kv-k">Input guard</span><span id="s2-guard" class="kv-v">—</span>
+            </div>
+            <div id="s2-issues" class="issues-line hidden"></div>
+            <div class="iso-disabled">Anomaly layer (Isolation Forest): not enabled</div>
+          </div>
+        </article>
+
+        <div class="stage-arrow" aria-hidden="true">→</div>
+
+        <!-- Stage 3 -->
+        <article id="stage-3" class="stage-card stage-idle">
+          <div class="stage-head">
+            <span class="stage-num">3</span>
+            <h3>Automated Prevention</h3>
+            <span id="s3-state" class="stage-pill">Idle</span>
+          </div>
+          <div class="stage-body">
+            <div class="s3-top">
+              <div class="ring-wrap" aria-label="Containment countdown">
+                <svg class="ring-svg" viewBox="0 0 64 64">
+                  <circle class="ring-bg" cx="32" cy="32" r="27"></circle>
+                  <circle id="s3-ring-fg" class="ring-fg" cx="32" cy="32" r="27" stroke-dasharray="169.65" stroke-dashoffset="0"></circle>
+                </svg>
+                <span id="s3-ring-text" class="ring-text tabular">—</span>
+              </div>
+              <div class="s3-meta">
+                <div class="s3-badges">
+                  <span id="s3-risk" class="risk-badge risk-none">—</span>
+                  <span id="s3-enforcement" class="enf-badge enf-pending">PENDING</span>
+                </div>
+                <div id="s3-alerts" class="kv-k tabular">Alerts: —</div>
+                <div id="s3-delay" class="kv-k tabular">Delay: —</div>
+              </div>
+            </div>
+
+            <ol class="s3-timeline">
+              <li id="tl-alert" class="tl-step">ALERT</li>
+              <li id="tl-rl" class="tl-step">RATE LIMIT</li>
+              <li id="tl-block" class="tl-step">BLOCK</li>
+            </ol>
+
+            <div class="rule-box">
+              <span class="kv-k">Firewall rule</span>
+              <code id="s3-rule" class="rule-code">—</code>
+            </div>
+
+            <div class="ttl-block">
+              <div class="score-head">
+                <span class="kv-k">Block TTL</span>
+                <span id="s3-ttl-label" class="kv-k tabular">—</span>
+              </div>
+              <div class="ttl-bar-bg">
+                <div id="s3-ttl-fill" class="ttl-bar-fill" style="width:0%"></div>
+              </div>
+            </div>
+
+            <div class="s3-actions">
+              <button id="s3-unblock-btn" class="btn btn-secondary btn-sm" type="button" disabled>Unblock</button>
+              <span id="s3-unblock-status" class="kv-k"></span>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <section class="panel log-panel">
+        <div class="log-header">
+          <h2 class="panel-title">Live flow log</h2>
+          <div class="log-toolbar">
+            <span id="flow-count" class="muted tabular">0 flows</span>
+            <button id="btn-pause-log" class="btn btn-secondary btn-sm" type="button">Pause</button>
+          </div>
+        </div>
+        <div id="flow-log" class="feed feed-log">
+          <div class="empty-msg">Waiting for traffic. Press Start monitoring.</div>
+        </div>
+      </section>
     </section>
 
-    <section class="panel panel-center">
-      <h2>2. Live pipeline</h2>
-      <ol id="step-tracker" class="tracker">
-        <li data-step="0" class="step">Attack launched</li>
-        <li data-step="1" class="step">Traffic flowing</li>
-        <li data-step="2" class="step">ML detects</li>
-        <li data-step="3" class="step">Containing</li>
-        <li data-step="4" class="step">Blocked</li>
-      </ol>
+    <aside class="panel panel-right">
+      <h2 class="panel-title">Containment</h2>
 
-      <div class="log-header">
-        <h3>Live flow log</h3>
-        <span id="flow-count" class="muted">0 flows</span>
-      </div>
-      <div id="flow-log" class="feed feed-log">
-        <div class="empty-msg">Waiting for traffic. Choose an attack and press Launch.</div>
-      </div>
-    </section>
-
-    <section class="panel panel-right">
-      <h2>3. Containment</h2>
-
-      <h3>Active blocklist</h3>
+      <h3 class="sub-title">Active blocklist</h3>
       <div id="blocklist-box" class="blocklist-box">
         <div class="empty-msg">No blocked addresses.</div>
       </div>
 
-      <h3>Alerts</h3>
+      <h3 class="sub-title">Alerts</h3>
       <div id="alerts-feed" class="feed feed-compact">
-        <div class="empty-msg">Waiting for traffic. Choose an attack and press Launch.</div>
+        <div class="empty-msg">Waiting for traffic. Press Start monitoring.</div>
       </div>
 
-      <h3>Prevention actions</h3>
+      <h3 class="sub-title">Prevention actions</h3>
       <div id="actions-feed" class="feed feed-compact">
         <div class="empty-msg">No prevention actions yet.</div>
       </div>
-    </section>
+    </aside>
+  </main>
+
+  <main id="view-benchmarks" class="bench-layout hidden" role="tabpanel" aria-labelledby="tab-benchmarks">
+    <div id="bench-status" class="empty-msg">Loading benchmarks...</div>
+    <div id="bench-content" class="hidden">
+      <section class="panel bench-panel">
+        <div class="bench-head">
+          <h2 class="panel-title">Model comparison</h2>
+          <span id="bench-dataset" class="muted"></span>
+        </div>
+        <div class="table-wrap">
+          <table id="bench-comparison-table" class="data-table"></table>
+        </div>
+      </section>
+
+      <div class="bench-charts-grid">
+        <section class="panel bench-panel">
+          <h2 class="panel-title">Binary F1 by model</h2>
+          <div id="chart-bin-f1" class="svg-chart"></div>
+        </section>
+        <section class="panel bench-panel">
+          <h2 class="panel-title">Multiclass Macro-F1 by model</h2>
+          <div id="chart-macro-f1" class="svg-chart"></div>
+        </section>
+      </div>
+
+      <section class="panel bench-panel">
+        <h2 class="panel-title">Deployed models</h2>
+        <div id="bench-deployed" class="deployed-grid"></div>
+      </section>
+
+      <section class="panel bench-panel">
+        <h2 class="panel-title">Per-class detection matrix</h2>
+        <div class="table-wrap">
+          <table id="bench-per-class-table" class="data-table sortable-table"></table>
+        </div>
+        <p class="bench-footnote">MITRE mapping is a best-fit mapping by the authors; the dataset has no MITRE labels.</p>
+      </section>
+
+      <section class="panel bench-panel">
+        <h2 class="panel-title">Harder tests</h2>
+        <div id="bench-stress" class="stress-list"></div>
+      </section>
+    </div>
   </main>
 
   <script src="/app.js"></script>
