@@ -823,15 +823,67 @@
   }
 
   function switchTab(which) {
-    const liveActive = which === "live";
-    $("tab-live").classList.toggle("active", liveActive);
-    $("tab-live").setAttribute("aria-selected", String(liveActive));
-    $("tab-benchmarks").classList.toggle("active", !liveActive);
-    $("tab-benchmarks").setAttribute("aria-selected", String(!liveActive));
-    $("view-live").classList.toggle("hidden", !liveActive);
-    $("view-benchmarks").classList.toggle("hidden", liveActive);
+    const isLive = which === "live";
+    const isBench = which === "benchmarks";
+    const isArch = which === "architecture";
+    $("tab-live").classList.toggle("active", isLive);
+    $("tab-live").setAttribute("aria-selected", String(isLive));
+    $("tab-benchmarks").classList.toggle("active", isBench);
+    $("tab-benchmarks").setAttribute("aria-selected", String(isBench));
+    $("tab-architecture").classList.toggle("active", isArch);
+    $("tab-architecture").setAttribute("aria-selected", String(isArch));
+    $("view-live").classList.toggle("hidden", !isLive);
+    $("view-benchmarks").classList.toggle("hidden", !isBench);
+    $("view-architecture").classList.toggle("hidden", !isArch);
     positionToastContainer();
-    if (!liveActive) loadBenchmarksOnce();
+    if (isBench) loadBenchmarksOnce();
+  }
+
+  function initArchitectureImages() {
+    const overlay = $("img-overlay");
+    const overlayImg = $("img-overlay-img");
+    const overlayTitle = $("img-overlay-title");
+    const closeBtn = $("img-overlay-close");
+
+    function closeOverlay() {
+      overlay.classList.add("hidden");
+      overlayImg.setAttribute("src", "");
+    }
+
+    document.querySelectorAll(".arch-img-wrap").forEach((wrap) => {
+      const img = wrap.querySelector(".arch-img");
+      const missing = wrap.querySelector(".arch-img-missing");
+      if (!img || !missing) return;
+      img.addEventListener("error", () => {
+        img.classList.add("hidden");
+        missing.classList.remove("hidden");
+      });
+      img.addEventListener("load", () => {
+        img.classList.remove("hidden");
+        missing.classList.add("hidden");
+      });
+      if (img.complete && img.naturalWidth === 0) {
+        img.classList.add("hidden");
+        missing.classList.remove("hidden");
+      }
+      img.addEventListener("click", () => {
+        if (img.classList.contains("hidden")) return;
+        overlayTitle.textContent = wrap.dataset.title || "";
+        overlayImg.setAttribute("src", wrap.dataset.src || img.getAttribute("src"));
+        overlayImg.setAttribute("alt", img.getAttribute("alt") || "");
+        overlay.classList.remove("hidden");
+      });
+    });
+
+    closeBtn.addEventListener("click", closeOverlay);
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) closeOverlay();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !overlay.classList.contains("hidden")) {
+        closeOverlay();
+      }
+    });
   }
 
   async function init() {
@@ -842,6 +894,8 @@
 
     $("tab-live").addEventListener("click", () => switchTab("live"));
     $("tab-benchmarks").addEventListener("click", () => switchTab("benchmarks"));
+    $("tab-architecture").addEventListener("click", () => switchTab("architecture"));
+    initArchitectureImages();
     $("btn-start").addEventListener("click", () => postJson("/api/start"));
     $("btn-stop").addEventListener("click", () => postJson("/api/stop"));
     $("btn-reset").addEventListener("click", async () => {

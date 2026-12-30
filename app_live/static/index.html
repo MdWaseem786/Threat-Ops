@@ -28,6 +28,7 @@
   <nav class="tabbar" role="tablist" aria-label="Dashboard views">
     <button id="tab-live" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="view-live">Live Response</button>
     <button id="tab-benchmarks" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="view-benchmarks">Benchmarks</button>
+    <button id="tab-architecture" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="view-architecture">Architecture</button>
   </nav>
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -243,6 +244,64 @@
       </section>
     </div>
   </main>
+
+  <main id="view-architecture" class="bench-layout hidden" role="tabpanel" aria-labelledby="tab-architecture">
+    <section class="panel bench-panel arch-card">
+      <h2 class="panel-title">ML pipeline: from data to the frozen models</h2>
+      <p class="muted arch-caption">Ingestion, cleaning, splitting, feature selection, training, and SHA-256 freezing of the v1 detectors.</p>
+      <div class="arch-img-wrap" data-src="/img/architecture_ml_pipeline.png" data-title="ML pipeline: from data to the frozen models">
+        <img class="arch-img" src="/img/architecture_ml_pipeline.png" alt="ML pipeline: from data to the frozen models" />
+        <div class="arch-img-missing hidden">Image not found: <code>app_live/static/img/architecture_ml_pipeline.png</code></div>
+      </div>
+    </section>
+
+    <section class="panel bench-panel arch-card">
+      <h2 class="panel-title">Detect and prevent: from flow to firewall rule</h2>
+      <p class="muted arch-caption">Input guard, binary LightGBM score vs. 0.7623 threshold, Random Forest label, risk-tiered containment, and audit logging.</p>
+      <div class="arch-img-wrap" data-src="/img/architecture_detect_to_prevent.png" data-title="Detect and prevent: from flow to firewall rule">
+        <img class="arch-img" src="/img/architecture_detect_to_prevent.png" alt="Detect and prevent: from flow to firewall rule" />
+        <div class="arch-img-missing hidden">Image not found: <code>app_live/static/img/architecture_detect_to_prevent.png</code></div>
+      </div>
+    </section>
+
+    <section class="panel bench-panel">
+      <h2 class="panel-title">How a flow becomes a block</h2>
+      <div class="arch-strip">
+        <div class="arch-step">
+          <div class="arch-step-head"><span class="stage-num">1</span><strong>Inject</strong></div>
+          <p class="muted">Attack launched; source address assigned (real lab IP or simulated browser IP).</p>
+        </div>
+        <div class="arch-step">
+          <div class="arch-step-head"><span class="stage-num">2</span><strong>Detect</strong></div>
+          <p class="muted">Input guard checks the flow, LightGBM scores it against 0.7623, and Random Forest assigns the label.</p>
+        </div>
+        <div class="arch-step">
+          <div class="arch-step-head"><span class="stage-num">3</span><strong>Prevent</strong></div>
+          <p class="muted">Risk-tier countdown runs, DoS flows rate-limit at half delay, source blocks for 60 s, or operator unblocks.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel bench-panel">
+      <h2 class="panel-title">Not built</h2>
+      <div class="not-built-chips">
+        <span class="chip chip-pending">Isolation Forest anomaly layer — Planned, not built</span>
+        <span class="chip chip-pending">Live packet capture and flow extraction — Planned, not built</span>
+        <span class="chip chip-pending">Automated retraining loop — Planned, not built</span>
+        <span class="chip chip-pending">Wazuh integration — Planned, not built</span>
+        <span class="chip chip-pending">Egress or data-theft controls — Planned, not built</span>
+        <span class="chip chip-pending">Real firewall verification in the VM lab — Planned, not built</span>
+      </div>
+    </section>
+  </main>
+
+  <div id="img-overlay" class="img-overlay hidden" role="dialog" aria-modal="true" aria-label="Full-size architecture diagram">
+    <div class="img-overlay-bar">
+      <span id="img-overlay-title" class="strong"></span>
+      <button id="img-overlay-close" class="btn btn-secondary btn-sm" type="button">Close (Esc)</button>
+    </div>
+    <img id="img-overlay-img" class="img-overlay-img" src="" alt="" />
+  </div>
 
   <script src="/app.js"></script>
 </body>
