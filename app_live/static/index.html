@@ -213,6 +213,85 @@
       </section>
 
       <section class="panel bench-panel">
+        <div class="selector-head">
+          <div id="attack-selector" class="selector-chips" role="tablist" aria-label="Select attack for benchmarks"></div>
+          <label class="follow-toggle">
+            <input id="toggle-follow" type="checkbox" checked />
+            <span>Follow live attack</span>
+          </label>
+        </div>
+      </section>
+
+      <section id="selected-attack-panel" class="panel bench-panel hidden">
+        <div class="compare-grid">
+          <div class="compare-col">
+            <div class="col-head">
+              <h3 class="col-title">Test set (374,728 flows, fixed)</h3>
+              <span id="ba-risk" class="risk-badge risk-none">—</span>
+            </div>
+            <div class="ba-title-row">
+              <h4 id="ba-name" class="ba-name">—</h4>
+              <span id="ba-small-note" class="row-note hidden">too few test flows to judge</span>
+            </div>
+            <div class="kv-grid ba-meta">
+              <span class="kv-k">MITRE tactic</span><span id="ba-tactic" class="kv-v">—</span>
+              <span class="kv-k">Technique</span><span id="ba-tech" class="kv-v">—</span>
+            </div>
+            <div class="deployed-metrics ba-metrics">
+              <div class="dm-item"><span class="kv-k">Test flows</span><span id="ba-support" class="dm-val">—</span></div>
+              <div class="dm-item"><span class="kv-k">Precision</span><span id="ba-prec" class="dm-val">—</span></div>
+              <div class="dm-item"><span class="kv-k">Recall</span><span id="ba-rec" class="dm-val">—</span></div>
+              <div class="dm-item"><span class="kv-k">F1</span><span id="ba-f1" class="dm-val">—</span></div>
+              <div class="dm-item dm-wide"><span class="kv-k">Flagged at 0.7623</span><span id="ba-flagged" class="dm-val">—</span></div>
+            </div>
+          </div>
+
+          <div class="compare-col">
+            <div class="col-head">
+              <h3 class="col-title">This session (replayed flows, live)</h3>
+              <span id="bb-live-dot" class="live-indicator hidden"><span class="pulse-dot"></span>live</span>
+            </div>
+            <div id="bb-empty" class="empty-msg session-empty">No flows yet</div>
+            <div id="bb-body" class="hidden">
+              <div class="deployed-metrics ba-metrics">
+                <div class="dm-item"><span class="kv-k">Launches</span><span id="bb-launches" class="dm-val">—</span></div>
+                <div class="dm-item"><span class="kv-k">Flows scored</span><span id="bb-flows" class="dm-val">—</span></div>
+                <div class="dm-item"><span class="kv-k">Flagged (LGBM)</span><span id="bb-flagged" class="dm-val">—</span></div>
+                <div class="dm-item"><span class="kv-k">RF correct / flagged</span><span id="bb-rf" class="dm-val">—</span></div>
+                <div class="dm-item"><span class="kv-k">Score min / mean / max</span><span id="bb-scores" class="dm-val dm-sm">—</span></div>
+                <div class="dm-item"><span class="kv-k">Blocks</span><span id="bb-blocks" class="dm-val">—</span></div>
+                <div class="dm-item"><span class="kv-k">First alert (s)</span><span id="bb-first-alert" class="dm-val">—</span></div>
+                <div class="dm-item"><span class="kv-k">Alert to block (s)</span><span id="bb-ttb" class="dm-val">—</span></div>
+                <div class="dm-item"><span class="kv-k">Last enforcement</span><span id="bb-enf" class="enf-badge enf-pending">PENDING</span></div>
+              </div>
+              <div class="hist-wrap">
+                <span class="kv-k">LightGBM score distribution (10 bins, line at 0.7623)</span>
+                <div id="bb-histogram" class="svg-chart"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flagged-compare">
+          <div class="score-head">
+            <span class="kv-k strong">Flagged: test set vs this session</span>
+            <span id="cmp-summary" class="kv-k tabular">—</span>
+          </div>
+          <div class="cmp-bar-row">
+            <span class="cmp-lbl">Test set</span>
+            <div class="cmp-track"><div id="cmp-bar-test" class="cmp-fill cmp-test" style="width:0%"></div></div>
+            <span id="cmp-val-test" class="cmp-num tabular">—</span>
+          </div>
+          <div class="cmp-bar-row">
+            <span class="cmp-lbl">This session</span>
+            <div class="cmp-track"><div id="cmp-bar-sess" class="cmp-fill cmp-sess" style="width:0%"></div></div>
+            <span id="cmp-val-sess" class="cmp-num tabular">No flows yet</span>
+          </div>
+        </div>
+        <p class="bench-footnote">Session numbers come from replayed CIC-IDS2017 flows, not live capture.</p>
+      </section>
+
+      <section id="all-attacks-panel" class="panel bench-panel">
         <h2 class="panel-title">Per-class detection matrix</h2>
         <div class="table-wrap">
           <table id="bench-per-class-table" class="data-table sortable-table"></table>

@@ -21,6 +21,10 @@
   let benchmarksLoaded = false;
   let perClassSort = { key: "support", asc: false };
   let benchmarksData = null;
+  let sessionStats = {};
+  let selectedBenchAttack = "ALL";
+  let followLiveAttack = true;
+  let liveDotTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -466,9 +470,11 @@
   function restoreFromState(st) {
     updateStatus(st);
     renderBlocklist(st.blocklist || []);
+    if (st.session_stats) sessionStats = st.session_stats;
     if (st.last_injected) renderStage1(st.last_injected);
     if (st.last_detection) renderStage2(st.last_detection);
     if (st.active_containment) renderStage3(st.active_containment);
+    refreshDynamicBenchmarks();
 
     if (st.alerts && st.alerts.length > 0) {
       const box = $("alerts-feed");
@@ -502,8 +508,10 @@
     flowCount = 0;
     activeAlertBanner = null;
     blockedIps.clear();
+    sessionStats = {};
     renderBanner();
     clearStageCards();
+    refreshDynamicBenchmarks();
     $("flow-count").textContent = "0 flows";
     $("flow-log").innerHTML = `<div class="empty-msg">Waiting for traffic. Press Start monitoring.</div>`;
     $("alerts-feed").innerHTML = `<div class="empty-msg">Waiting for traffic. Press Start monitoring.</div>`;
@@ -524,7 +532,21 @@
     sse = new EventSource("/api/stream");
     sse.onopen = () => { reconnectDelayMs = 1000; };
     sse.addEventListener("status", (e) => updateStatus(JSON.parse(e.data)));
-    sse.addEventListener("inject", (e) => renderStage1(JSON.parse(e.data)));
+    sse.addEventListener("inject", (e) => {
+      const d = JSON.parse(e.data);
+      renderStage1(d);
+      if (followLiveAttack && d.attack) {
+        selectBenchAttack(d.attack, true);
+      }
+    });
+    sse.addEventListener("stats", (e) => {
+      const s = JSON.parse(e.data);
+      if (s && s.attack) {
+        sessionStats[s.attack] = s;
+        pulseLiveDot();
+        refreshDynamicBenchmarks();
+      }
+    });
     sse.addEventListener("log", (e) => prependLog(JSON.parse(e.data)));
     sse.addEventListener("alert", (e) => prependAlert(JSON.parse(e.data)));
     sse.addEventListener("countdown", (e) => {
@@ -626,6 +648,227 @@
     });
   }
 
+  function pulseLiveDot() {
+    const dot = $("bb-live-dot");
+    if (!dot) return;
+    dot.classList.remove("hidden");
+    if (liveDotTimer) clearTimeout(liveDotTimer);
+    liveDotTimer = setTimeout(() => dot.classList.add("hidden"), 1500);
+  }
+
+  function attackRiskOf(name) {
+    const grp = GROUPS.find((g) => g.names.includes(name));
+    return grp ? grp.key : "NONE";
+  }
+
+  function parsePctNum(val) {
+    if (val === null || val === undefined) return null;
+    const m = String(val).match(/([0-9]+(?:\.[0-9]+)?)\s*%/);
+    return m ? Number(m[1]) : null;
+  }
+
+  function renderAttackSelector() {
+    const wrap = $("attack-selector");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    const allChip = document.createElement("button");
+    allChip.type = "button";
+    allChip.className = `sel-chip${selectedBenchAttack === "ALL" ? " selected" : ""}`;
+    allChip.dataset.attack = "ALL";
+    allChip.setAttribute("role", "tab");
+    allChip.textContent = "All attacks";
+    allChip.addEventListener("click", () => {
+      followLiveAttack = false;
+      $("toggle-follow").checked = false;
+      selectBenchAttack("ALL", false);
+    });
+    wrap.appendChild(allChip);
+
+    GROUPS.forEach((grp) => {
+      const tag = document.createElement("span");
+      tag.className = `sel-group-tag ${grp.key.toLowerCase()}`;
+      tag.textContent = grp.key;
+      wrap.appendChild(tag);
+      grp.names.forEach((name) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = `sel-chip${selectedBenchAttack === name ? " selected" : ""}`;
+        chip.dataset.attack = name;
+        chip.setAttribute("role", "tab");
+        chip.textContent = name;
+        chip.addEventListener("click", () => {
+          followLiveAttack = false;
+          $("toggle-follow").checked = false;
+          selectBenchAttack(name, false);
+        });
+        wrap.appendChild(chip);
+      });
+    });
+
+    wrap.onkeydown = (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const chips = [...wrap.querySelectorAll(".sel-chip")];
+      const idx = chips.indexOf(document.activeElement);
+      if (idx === -1) return;
+      e.preventDefault();
+      const next = chips[(idx + (e.key === "ArrowRight" ? 1 : chips.length - 1)) % chips.length];
+      next.focus();
+      next.click();
+    };
+  }
+
+  function selectBenchAttack(name, flash) {
+    selectedBenchAttack = name || "ALL";
+    document.querySelectorAll("#attack-selector .sel-chip").forEach((c) => {
+      const active = c.dataset.attack === selectedBenchAttack;
+      c.classList.toggle("selected", active);
+      if (active && flash) {
+        c.classList.add("flash");
+        setTimeout(() => c.classList.remove("flash"), 800);
+      }
+    });
+    refreshDynamicBenchmarks();
+  }
+
+  function renderHistogramSvg(bins) {
+    const container = $("bb-histogram");
+    if (!container) return;
+    container.innerHTML = "";
+    const arr = Array.isArray(bins) && bins.length === 10 ? bins : new Array(10).fill(0);
+    const maxVal = Math.max(1, ...arr);
+    const w = 420;
+    const h = 110;
+    const padL = 20;
+    const padR = 12;
+    const padT = 10;
+    const padB = 22;
+    const innerW = w - padL - padR;
+    const innerH = h - padT - padB;
+    const bw = innerW / 10;
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+
+    arr.forEach((cnt, i) => {
+      const bh = (cnt / maxVal) * innerH;
+      const rect = document.createElementNS(ns, "rect");
+      rect.setAttribute("x", String(padL + i * bw + 2));
+      rect.setAttribute("y", String(padT + innerH - bh));
+      rect.setAttribute("width", String(bw - 4));
+      rect.setAttribute("height", String(bh));
+      rect.setAttribute("rx", "2");
+      rect.setAttribute("fill", i >= 8 ? "#ef4444" : (i === 7 ? "#f97316" : "#3b82f6"));
+      svg.appendChild(rect);
+
+      if (cnt > 0) {
+        const txt = document.createElementNS(ns, "text");
+        txt.setAttribute("x", String(padL + i * bw + bw / 2));
+        txt.setAttribute("y", String(Math.max(10, padT + innerH - bh - 2)));
+        txt.setAttribute("text-anchor", "middle");
+        txt.setAttribute("fill", "#cbd5e1");
+        txt.setAttribute("font-size", "9");
+        txt.textContent = String(cnt);
+        svg.appendChild(txt);
+      }
+    });
+
+    const thrX = padL + currentThreshold * innerW;
+    const line = document.createElementNS(ns, "line");
+    line.setAttribute("x1", String(thrX));
+    line.setAttribute("x2", String(thrX));
+    line.setAttribute("y1", String(padT));
+    line.setAttribute("y2", String(padT + innerH));
+    line.setAttribute("stroke", "#f8fafc");
+    line.setAttribute("stroke-width", "1.5");
+    line.setAttribute("stroke-dasharray", "3,2");
+    svg.appendChild(line);
+
+    ["0.0", "0.5", "0.76", "1.0"].forEach((lbl) => {
+      const pos = lbl === "0.76" ? currentThreshold : Number(lbl);
+      const t = document.createElementNS(ns, "text");
+      t.setAttribute("x", String(padL + pos * innerW));
+      t.setAttribute("y", String(h - 6));
+      t.setAttribute("text-anchor", "middle");
+      t.setAttribute("fill", "#8a99b5");
+      t.setAttribute("font-size", "9.5");
+      t.textContent = lbl;
+      svg.appendChild(t);
+    });
+    container.appendChild(svg);
+  }
+
+  function refreshDynamicBenchmarks() {
+    if (!benchmarksData) return;
+    renderPerClassTable(benchmarksData.per_class || []);
+
+    const selPanel = $("selected-attack-panel");
+    const allPanel = $("all-attacks-panel");
+    if (selectedBenchAttack === "ALL") {
+      selPanel.classList.add("hidden");
+      allPanel.classList.remove("hidden");
+      return;
+    }
+
+    selPanel.classList.remove("hidden");
+    allPanel.classList.add("hidden");
+    const row = (benchmarksData.per_class || []).find((r) => r.class === selectedBenchAttack);
+    if (!row) return;
+
+    const risk = attackRiskOf(row.class);
+    $("ba-name").textContent = row.class;
+    $("ba-risk").textContent = risk;
+    $("ba-risk").className = `risk-badge risk-${risk}`;
+    $("ba-small-note").classList.toggle("hidden", !(Number(row.support) < 10));
+    $("ba-tactic").textContent = row.tactic || "—";
+    $("ba-tech").textContent = row.technique || "—";
+    $("ba-support").textContent = Number(row.support).toLocaleString();
+    $("ba-prec").innerHTML = ""; renderCellVal($("ba-prec"), row.precision, "", 4);
+    $("ba-rec").innerHTML = ""; renderCellVal($("ba-rec"), row.recall, "", 4);
+    $("ba-f1").innerHTML = ""; renderCellVal($("ba-f1"), row.f1, "", 4);
+    $("ba-f1").className = "dm-val";
+    const fv = Number(row.f1);
+    if (row.f1 !== null && row.f1 !== undefined) {
+      $("ba-f1").classList.add(fv >= 0.99 ? "f1-green" : fv >= 0.90 ? "f1-amber" : "f1-red");
+    }
+    $("ba-flagged").innerHTML = ""; renderCellVal($("ba-flagged"), row.flagged);
+
+    const testPct = parsePctNum(row.flagged);
+    $("cmp-bar-test").style.width = `${testPct !== null ? Math.min(100, testPct) : 0}%`;
+    $("cmp-val-test").textContent = testPct !== null ? `${testPct.toFixed(2)}%` : "—";
+
+    const st = sessionStats[row.class];
+    if (!st || !st.flows_scored) {
+      $("bb-empty").classList.remove("hidden");
+      $("bb-body").classList.add("hidden");
+      $("cmp-bar-sess").style.width = "0%";
+      $("cmp-val-sess").textContent = "No flows yet";
+      $("cmp-summary").textContent = testPct !== null ? `Test set ${testPct.toFixed(2)}% vs No flows yet` : "—";
+      return;
+    }
+
+    $("bb-empty").classList.add("hidden");
+    $("bb-body").classList.remove("hidden");
+    const sessPct = (st.flagged / st.flows_scored) * 100;
+    const rfPct = st.flagged > 0 ? `${((st.rf_correct / st.flagged) * 100).toFixed(1)}%` : "—";
+    const meanScore = st.score_sum / st.flows_scored;
+    $("bb-launches").textContent = String(st.launches || 0);
+    $("bb-flows").textContent = String(st.flows_scored);
+    $("bb-flagged").textContent = `${st.flagged} (${sessPct.toFixed(1)}%)`;
+    $("bb-rf").textContent = `${st.rf_correct} (${rfPct})`;
+    $("bb-scores").textContent = `${Number(st.score_min).toFixed(3)} / ${meanScore.toFixed(3)} / ${Number(st.score_max).toFixed(3)}`;
+    $("bb-blocks").textContent = String(st.blocks || 0);
+    $("bb-first-alert").textContent = st.first_alert_s !== null && st.first_alert_s !== undefined ? `${st.first_alert_s} s` : "—";
+    $("bb-ttb").textContent = st.time_to_block_s !== null && st.time_to_block_s !== undefined ? `${st.time_to_block_s} s` : "—";
+    const enfVal = st.last_enforcement || "PENDING";
+    $("bb-enf").textContent = enfVal.replace(/_/g, "-");
+    $("bb-enf").className = `enf-badge enf-${enfVal.toLowerCase()}`;
+    renderHistogramSvg(st.histogram);
+
+    $("cmp-bar-sess").style.width = `${Math.min(100, sessPct)}%`;
+    $("cmp-val-sess").textContent = `${sessPct.toFixed(1)}%`;
+    $("cmp-summary").textContent = testPct !== null ? `Test set ${testPct.toFixed(2)}% vs This session ${sessPct.toFixed(1)}%` : `This session ${sessPct.toFixed(1)}%`;
+  }
+
   function renderPerClassTable(rows) {
     const tbl = $("bench-per-class-table");
     tbl.innerHTML = "";
@@ -636,15 +879,23 @@
       { key: "recall", label: "Recall" },
       { key: "f1", label: "F1" },
       { key: "flagged", label: "Flagged @ 0.7623" },
+      { key: "sess_flows", label: "Session flows" },
+      { key: "sess_flagged", label: "Session flagged %" },
       { key: "tactic", label: "MITRE tactic" },
       { key: "technique", label: "Technique" },
     ];
-    const sorted = [...rows].sort((a, b) => {
+    const enriched = rows.map((r) => {
+      const s = sessionStats[r.class];
+      const sf = s && s.flows_scored ? s.flows_scored : null;
+      const sp = sf ? (s.flagged / sf) * 100 : null;
+      return { ...r, sess_flows: sf, sess_flagged: sp };
+    });
+    const sorted = [...enriched].sort((a, b) => {
       const av = a[perClassSort.key];
       const bv = b[perClassSort.key];
       let cmp = 0;
       if (typeof av === "number" && typeof bv === "number") cmp = av - bv;
-      else cmp = String(av || "").localeCompare(String(bv || ""));
+      else cmp = String(av ?? "").localeCompare(String(bv ?? ""));
       return perClassSort.asc ? cmp : -cmp;
     });
 
@@ -667,6 +918,14 @@
     const tbody = document.createElement("tbody");
     sorted.forEach((r) => {
       const tr = document.createElement("tr");
+      if (r.class !== "BENIGN") {
+        tr.className = "clickable-row";
+        tr.addEventListener("click", () => {
+          followLiveAttack = false;
+          $("toggle-follow").checked = false;
+          selectBenchAttack(r.class, false);
+        });
+      }
       cols.forEach((c) => {
         const td = document.createElement("td");
         if (c.key === "class") {
@@ -687,6 +946,12 @@
           if (fv >= 0.99) td.classList.add("f1-green");
           else if (fv >= 0.90) td.classList.add("f1-amber");
           else td.classList.add("f1-red");
+        } else if (c.key === "sess_flows") {
+          if (r.sess_flows === null) { td.textContent = "No flows yet"; td.classList.add("muted-val"); }
+          else td.textContent = String(r.sess_flows);
+        } else if (c.key === "sess_flagged") {
+          if (r.sess_flagged === null) { td.textContent = "No flows yet"; td.classList.add("muted-val"); }
+          else td.textContent = `${r.sess_flagged.toFixed(1)}%`;
         } else {
           renderCellVal(td, r[c.key]);
         }
@@ -706,7 +971,8 @@
       benchmarksLoaded = true;
       $("bench-dataset").textContent = benchmarksData.dataset || "";
       renderDeployedCards(benchmarksData.deployed || []);
-      renderPerClassTable(benchmarksData.per_class || []);
+      renderAttackSelector();
+      refreshDynamicBenchmarks();
 
       const stressBox = $("bench-stress");
       stressBox.innerHTML = "";
@@ -825,6 +1091,7 @@
       $("btn-pause-log").textContent = logPaused ? "Resume" : "Pause";
     });
     $("s3-unblock-btn").addEventListener("click", () => handleUnblock(stage3Src));
+    $("toggle-follow").addEventListener("change", (e) => { followLiveAttack = Boolean(e.target.checked); });
 
     const [attResp, stResp] = await Promise.all([
       fetch("/api/attacks").then((r) => r.json()),

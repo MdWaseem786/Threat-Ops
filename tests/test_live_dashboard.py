@@ -224,3 +224,83 @@ def test_api_benchmarks_state_and_unblock_http(tmp_path):
     finally:
         srv2.shutdown()
         srv2.server_close()
+
+
+def test_session_stats_counters_unflagged_rf_reset_and_endpoint(tmp_path):
+    from src.live_demo.runtime import SessionStats
+
+    clock = _FakeClock(10.0)
+    stats = SessionStats(clock=clock)
+
+    # Known class with no flows yet -> zeros and nulls
+    empty = stats.get("DDoS")
+    assert empty["flows_scored"] == 0
+    assert empty["score_min"] is None
+    assert empty["first_alert_s"] is None
+    assert empty["histogram"] == [0] * 10
+
+    # Launch + unflagged flow (even if RF matches true_label, must NOT count toward rf_correct)
+    stats.record_launch("Bot", "2026-12-30T10:00:00.000Z")
+    stats.record_flow("Bot", bin_score=0.40, flagged=False, rf_label="Bot", force_emit=True)
+    s = stats.get("Bot")
+    assert s["launches"] == 1
+    assert s["flows_scored"] == 1
+    assert s["flagged"] == 0
+    assert s["rf_correct"] == 0
+    assert s["histogram"][4] == 1
+
+    # Flagged flow with matching RF counts toward flagged and rf_correct
+    clock.advance(0.6)
+    stats.record_flow("Bot", bin_score=0.95, flagged=True, rf_label="Bot")
+    stats.record_alert("Bot")
+    clock.advance(3.0)
+    stats.record_enforcement("Bot", "DRY_RUN_BLOCKED", is_block=True)
+    s = stats.get("Bot")
+    assert s["flows_scored"] == 2
+    assert s["flagged"] == 1
+    assert s["rf_correct"] == 1
+    assert s["histogram"][9] == 1
+    assert s["blocks"] == 1
+    assert s["first_alert_s"] == 0.6
+    assert s["time_to_block_s"] == 3.0
+    assert s["last_enforcement"] == "DRY_RUN_BLOCKED"
+
+    # Reset clears everything
+    stats.reset()
+    s_after = stats.get("Bot")
+    assert s_after["launches"] == 0
+    assert s_after["flows_scored"] == 0
+    assert s_after["blocks"] == 0
+    assert s_after["histogram"] == [0] * 10
+
+    # HTTP /api/attack_stats returns 200 for known class and 404 for unknown
+    cfg = load_config()
+    rt = LiveDemoRuntime(
+        config=cfg,
+        enforcer=DryRunEnforcer(),
+        live_actions_path=str(tmp_path / "live_actions.jsonl"),
+        audit_path=None,
+    )
+    srv = LiveHTTPServer(("127.0.0.1", 0), rt, AccessPolicy())
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/attack_stats?attack=DDoS", timeout=5) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        assert resp.status == 200
+        assert body["attack"] == "DDoS"
+        assert body["flows_scored"] == 0
+
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=5) as resp:
+            st = json.loads(resp.read().decode("utf-8"))
+        assert "session_stats" in st and "DDoS" in st["session_stats"]
+
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/api/attack_stats?attack=UNKNOWN_CLASS", timeout=5)
+        assert exc.value.code == 404
+    finally:
+        rt.stop()
+        srv.shutdown()
+        srv.server_close()
+

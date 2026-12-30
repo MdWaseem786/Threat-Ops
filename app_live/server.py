@@ -9,7 +9,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from src.config import load_config
 from src.live_demo.runtime import LiveDemoRuntime
@@ -245,6 +245,15 @@ class LiveRequestHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/benchmarks":
             self._serve_benchmarks()
+            return
+        if path == "/api/attack_stats":
+            qs = parse_qs(urlparse(self.path).query)
+            attack = (qs.get("attack") or [""])[0]
+            stats = self.server.runtime.session_stats.get(attack)
+            if stats is None:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": f"unknown attack: {attack!r}"})
+            else:
+                self._send_json(HTTPStatus.OK, stats)
             return
         if path == "/api/stream":
             self._serve_sse()

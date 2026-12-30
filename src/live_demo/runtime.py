@@ -1,7 +1,8 @@
 """Runtime coordinator linking replay source, scorer, controller, and SSE bus."""
 import ipaddress
 import threading
-from typing import Any, Dict, List, Optional
+import time
+from typing import Any, Callable, Dict, List, Optional
 
 from src.config import load_config
 from src.live_demo.bus import EventBus
@@ -26,6 +27,156 @@ ATTACK_DESCRIPTIONS: Dict[str, str] = {
     "Infiltration": "Internal lateral reconnaissance or payload exfiltration inside the network",
     "Heartbleed": "Exploit probing TLS heartbeat memory disclosure",
 }
+
+
+KNOWN_CLASSES: List[str] = [
+    "BENIGN",
+    "Bot",
+    "Infiltration",
+    "Heartbleed",
+    "DDoS",
+    "DoS Hulk",
+    "DoS GoldenEye",
+    "DoS Slowhttptest",
+    "DoS slowloris",
+    "PortScan",
+    "FTP-Patator",
+    "SSH-Patator",
+    "Web Attack",
+]
+
+
+def _empty_class_stats(attack_class: str) -> Dict[str, Any]:
+    return {
+        "attack": attack_class,
+        "launches": 0,
+        "flows_scored": 0,
+        "flagged": 0,
+        "rf_correct": 0,
+        "score_sum": 0.0,
+        "score_min": None,
+        "score_max": None,
+        "histogram": [0] * 10,
+        "first_alert_s": None,
+        "time_to_block_s": None,
+        "last_enforcement": None,
+        "blocks": 0,
+        "last_launch_ts": None,
+    }
+
+
+class SessionStats:
+    """Thread-safe per-class session statistics computed from replayed flow events."""
+
+    def __init__(self, classes: Optional[List[str]] = None, clock: Callable[[], float] = time.monotonic):
+        self._classes = list(classes or KNOWN_CLASSES)
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._data: Dict[str, Dict[str, Any]] = {c: _empty_class_stats(c) for c in self._classes}
+        self._launch_mono: Dict[str, float] = {}
+        self._first_alert_mono: Dict[str, float] = {}
+        self._last_emit: Dict[str, float] = {}
+
+    def known_classes(self) -> List[str]:
+        return list(self._classes)
+
+    def has_class(self, name: str) -> bool:
+        return name in self._data
+
+    def record_launch(self, attack_class: str, ts_iso: str) -> Optional[Dict[str, Any]]:
+        if attack_class not in self._data:
+            return None
+        now = self._clock()
+        with self._lock:
+            st = self._data[attack_class]
+            st["launches"] += 1
+            st["last_launch_ts"] = ts_iso
+            self._launch_mono[attack_class] = now
+            self._first_alert_mono.pop(attack_class, None)
+            self._last_emit[attack_class] = now
+            return self._copy_locked(attack_class)
+
+    def record_flow(
+        self,
+        true_label: str,
+        bin_score: float,
+        flagged: bool,
+        rf_label: Optional[str],
+        force_emit: bool = False,
+    ) -> Optional[Dict[str, Any]]:
+        if true_label not in self._data:
+            return None
+        now = self._clock()
+        s = max(0.0, min(1.0, float(bin_score)))
+        bin_idx = min(9, int(s * 10))
+        with self._lock:
+            st = self._data[true_label]
+            st["flows_scored"] += 1
+            st["score_sum"] = round(st["score_sum"] + s, 6)
+            st["score_min"] = s if st["score_min"] is None else min(st["score_min"], s)
+            st["score_max"] = s if st["score_max"] is None else max(st["score_max"], s)
+            st["histogram"][bin_idx] += 1
+            if flagged:
+                st["flagged"] += 1
+                if rf_label is not None and str(rf_label) == true_label:
+                    st["rf_correct"] += 1
+            last = self._last_emit.get(true_label, -1e9)
+            if force_emit or (now - last) >= 0.5:
+                self._last_emit[true_label] = now
+                return self._copy_locked(true_label)
+            return None
+
+    def record_alert(self, attack_class: str) -> Optional[Dict[str, Any]]:
+        if attack_class not in self._data:
+            return None
+        now = self._clock()
+        with self._lock:
+            st = self._data[attack_class]
+            if attack_class not in self._first_alert_mono:
+                self._first_alert_mono[attack_class] = now
+                launch_t = self._launch_mono.get(attack_class)
+                if launch_t is not None and st["first_alert_s"] is None:
+                    st["first_alert_s"] = round(max(0.0, now - launch_t), 2)
+            st["last_enforcement"] = "PENDING"
+            self._last_emit[attack_class] = now
+            return self._copy_locked(attack_class)
+
+    def record_enforcement(self, attack_class: str, enforcement: str, is_block: bool = False) -> Optional[Dict[str, Any]]:
+        if attack_class not in self._data:
+            return None
+        now = self._clock()
+        with self._lock:
+            st = self._data[attack_class]
+            st["last_enforcement"] = enforcement
+            if is_block:
+                st["blocks"] += 1
+                fa_t = self._first_alert_mono.get(attack_class)
+                if fa_t is not None and st["time_to_block_s"] is None:
+                    st["time_to_block_s"] = round(max(0.0, now - fa_t), 2)
+            self._last_emit[attack_class] = now
+            return self._copy_locked(attack_class)
+
+    def get(self, attack_class: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            if attack_class not in self._data:
+                return None
+            return self._copy_locked(attack_class)
+
+    def snapshot(self) -> Dict[str, Dict[str, Any]]:
+        with self._lock:
+            return {c: self._copy_locked(c) for c in self._classes}
+
+    def reset(self) -> None:
+        with self._lock:
+            self._data = {c: _empty_class_stats(c) for c in self._classes}
+            self._launch_mono.clear()
+            self._first_alert_mono.clear()
+            self._last_emit.clear()
+
+    def _copy_locked(self, attack_class: str) -> Dict[str, Any]:
+        d = dict(self._data[attack_class])
+        d["histogram"] = list(d["histogram"])
+        return d
 
 
 class LiveDemoRuntime:
@@ -98,6 +249,8 @@ class LiveDemoRuntime:
         self._sim_ip_counter = 10
         self._last_injected: Optional[Dict[str, Any]] = None
         self._last_detection: Optional[Dict[str, Any]] = None
+        self.session_stats = SessionStats()
+        self._ip_to_attack: Dict[str, str] = {}
 
     def _compute_state(self) -> str:
         if not self._running:
@@ -132,6 +285,20 @@ class LiveDemoRuntime:
                 self.bus.publish(ev_type, ev)
                 if ev_type == "action" and ev.get("action") == "BLOCK":
                     self.source.mark_contained(ev["src"])
+                if ev_type in ("alert", "rate_limit", "block", "unblock", "expire"):
+                    src = ev.get("src_ip") or ev.get("src")
+                    cls = self._ip_to_attack.get(src) or ev.get("attack")
+                    if cls and self.session_stats.has_class(cls):
+                        if ev_type == "alert":
+                            s = self.session_stats.record_alert(cls)
+                        else:
+                            s = self.session_stats.record_enforcement(
+                                cls,
+                                ev.get("enforcement") or "PENDING",
+                                is_block=(ev_type == "block"),
+                            )
+                        if s is not None:
+                            self.bus.publish("stats", s)
         if any(emitted.values()):
             self._publish_status()
 
@@ -176,6 +343,7 @@ class LiveDemoRuntime:
         self.source.launch_burst(attack_name, src_ip=src_ip, simulated=simulated)
         risk = RISK_MAP.get(attack_name, "MEDIUM")
         with self._lock:
+            self._ip_to_attack[src_ip] = attack_name
             self._last_injected = {
                 "ts": iso_now_ms(),
                 "attack": attack_name,
@@ -191,6 +359,9 @@ class LiveDemoRuntime:
                 "mode": self.source_label,
             }
         self.bus.publish("inject", dict(self._last_injected))
+        stat_ev = self.session_stats.record_launch(attack_name, self._last_injected["ts"])
+        if stat_ev is not None:
+            self.bus.publish("stats", stat_ev)
         return {
             "launched": attack_name,
             "src": src_ip,
@@ -207,6 +378,11 @@ class LiveDemoRuntime:
         if removed and ev is not None:
             self.bus.publish("unblock", ev)
             self.bus.publish("action", ev)
+            cls = self._ip_to_attack.get(ip) or ev.get("attack")
+            if cls and self.session_stats.has_class(cls):
+                stat_ev = self.session_stats.record_enforcement(cls, "UNBLOCKED", is_block=False)
+                if stat_ev is not None:
+                    self.bus.publish("stats", stat_ev)
         self._publish_status()
         return {
             "unblocked": ip,
@@ -218,9 +394,11 @@ class LiveDemoRuntime:
     def reset(self) -> Dict[str, Any]:
         self.source.reset()
         self.controller.reset()
+        self.session_stats.reset()
         with self._lock:
             self._last_injected = None
             self._last_detection = None
+            self._ip_to_attack.clear()
         self.bus.publish("blocklist", {"entries": []})
         self._publish_status()
         return self.get_state()
@@ -254,6 +432,7 @@ class LiveDemoRuntime:
             "alerts": snap["alerts"],
             "actions": snap["actions"],
             "blocklist": snap["blocklist"],
+            "session_stats": self.session_stats.snapshot(),
         }
 
     def _run_loop(self) -> None:
@@ -302,10 +481,21 @@ class LiveDemoRuntime:
                         "risk": risk,
                         "verdict": item["verdict"],
                         "label": item["label"],
+                        "true_label": item.get("true_label", ""),
                         "score": item["score"],
                         "blocked": is_blocked,
                     }
                     self.bus.publish("log", log_payload)
+
+                    if not is_blocked and item.get("ok"):
+                        stat_ev = self.session_stats.record_flow(
+                            true_label=str(item.get("true_label", "")),
+                            bin_score=float(item.get("bin_score", item.get("score", 0.0))),
+                            flagged=bool(item.get("is_attack", False)),
+                            rf_label=item.get("rf_label"),
+                        )
+                        if stat_ev is not None:
+                            self.bus.publish("stats", stat_ev)
 
                     if not is_blocked and item.get("is_attack"):
                         with self._lock:
