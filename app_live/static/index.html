@@ -106,7 +106,6 @@
               <span class="kv-k">Input guard</span><span id="s2-guard" class="kv-v">—</span>
             </div>
             <div id="s2-issues" class="issues-line hidden"></div>
-            <div class="iso-disabled">Anomaly layer (Isolation Forest): not enabled</div>
           </div>
         </article>
 
@@ -206,28 +205,11 @@
     <div id="bench-content" class="hidden">
       <section class="panel bench-panel">
         <div class="bench-head">
-          <h2 class="panel-title">Model comparison</h2>
+          <h2 class="panel-title">Deployed models</h2>
           <span id="bench-dataset" class="muted"></span>
         </div>
-        <div class="table-wrap">
-          <table id="bench-comparison-table" class="data-table"></table>
-        </div>
-      </section>
-
-      <div class="bench-charts-grid">
-        <section class="panel bench-panel">
-          <h2 class="panel-title">Binary F1 by model</h2>
-          <div id="chart-bin-f1" class="svg-chart"></div>
-        </section>
-        <section class="panel bench-panel">
-          <h2 class="panel-title">Multiclass Macro-F1 by model</h2>
-          <div id="chart-macro-f1" class="svg-chart"></div>
-        </section>
-      </div>
-
-      <section class="panel bench-panel">
-        <h2 class="panel-title">Deployed models</h2>
         <div id="bench-deployed" class="deployed-grid"></div>
+        <div class="pipeline-line">Flow → LightGBM: attack or normal → Random Forest: which attack</div>
       </section>
 
       <section class="panel bench-panel">
@@ -285,7 +267,6 @@
     <section class="panel bench-panel">
       <h2 class="panel-title">Not built</h2>
       <div class="not-built-chips">
-        <span class="chip chip-pending">Isolation Forest anomaly layer — Planned, not built</span>
         <span class="chip chip-pending">Live packet capture and flow extraction — Planned, not built</span>
         <span class="chip chip-pending">Automated retraining loop — Planned, not built</span>
         <span class="chip chip-pending">Wazuh integration — Planned, not built</span>

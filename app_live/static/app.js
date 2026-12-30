@@ -561,124 +561,69 @@
     td.textContent = decimals !== null ? `${Number(val).toFixed(decimals)}${suffix}` : `${val}${suffix}`;
   }
 
-  function renderBarChart(containerId, rows, valueKey, color) {
-    const container = $(containerId);
-    container.innerHTML = "";
-    const valid = rows.filter((r) => r[valueKey] !== null && r[valueKey] !== undefined);
-    const width = 520;
-    const barH = 26;
-    const gap = 12;
-    const padL = 120;
-    const padR = 54;
-    const padT = 12;
-    const height = padT + valid.length * (barH + gap) + 12;
-    const ns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  function renderDeployedCards(rows) {
+    const depBox = $("bench-deployed");
+    depBox.innerHTML = "";
+    (rows || []).forEach((d) => {
+      const card = document.createElement("div");
+      card.className = "deployed-card";
 
-    valid.forEach((r, idx) => {
-      const y = padT + idx * (barH + gap);
-      const val = Number(r[valueKey]);
-      const barW = Math.max(0, Math.min(1, val)) * (width - padL - padR);
+      const head = document.createElement("div");
+      head.className = "deployed-card-head";
+      const titles = document.createElement("div");
+      const role = document.createElement("div");
+      role.className = "deployed-role";
+      role.textContent = d.role || "";
+      const h4 = document.createElement("h4");
+      h4.textContent = d.model;
+      titles.appendChild(role);
+      titles.appendChild(h4);
+      head.appendChild(titles);
 
-      const lbl = document.createElementNS(ns, "text");
-      lbl.setAttribute("x", String(padL - 8));
-      lbl.setAttribute("y", String(y + barH / 2 + 4));
-      lbl.setAttribute("text-anchor", "end");
-      lbl.setAttribute("fill", "#cbd5e1");
-      lbl.setAttribute("font-size", "12");
-      lbl.textContent = r.model;
-      svg.appendChild(lbl);
-
-      const bg = document.createElementNS(ns, "rect");
-      bg.setAttribute("x", String(padL));
-      bg.setAttribute("y", String(y));
-      bg.setAttribute("width", String(width - padL - padR));
-      bg.setAttribute("height", String(barH));
-      bg.setAttribute("rx", "4");
-      bg.setAttribute("fill", "#090e18");
-      bg.setAttribute("stroke", "#233046");
-      svg.appendChild(bg);
-
-      const rect = document.createElementNS(ns, "rect");
-      rect.setAttribute("x", String(padL));
-      rect.setAttribute("y", String(y));
-      rect.setAttribute("width", String(barW));
-      rect.setAttribute("height", String(barH));
-      rect.setAttribute("rx", "4");
-      rect.setAttribute("fill", r.best ? "#3b82f6" : color);
-      svg.appendChild(rect);
-
-      const num = document.createElementNS(ns, "text");
-      num.setAttribute("x", String(padL + (width - padL - padR) + 6));
-      num.setAttribute("y", String(y + barH / 2 + 4));
-      num.setAttribute("fill", "#e6ecf5");
-      num.setAttribute("font-size", "11.5");
-      num.setAttribute("font-family", "ui-monospace, Consolas, monospace");
-      num.textContent = val.toFixed(4);
-      svg.appendChild(num);
-    });
-    container.appendChild(svg);
-  }
-
-  function renderComparisonTable(rows) {
-    const tbl = $("bench-comparison-table");
-    tbl.innerHTML = "";
-    const cols = [
-      { key: "model", label: "Model" },
-      { key: "binary_accuracy", label: "Bin Acc (%)", mode: "max", dec: 3 },
-      { key: "precision", label: "Precision (%)", mode: "max", dec: 2 },
-      { key: "recall", label: "Recall (%)", mode: "max", dec: 2 },
-      { key: "f1", label: "Binary F1", mode: "max", dec: 4 },
-      { key: "macro_f1", label: "Multi Macro-F1", mode: "max", dec: 4 },
-      { key: "multi_accuracy", label: "Multi Acc (%)", mode: "max", dec: 2 },
-      { key: "latency_binary_ms", label: "Lat Bin (ms)", mode: "min", dec: 2 },
-      { key: "latency_multi_ms", label: "Lat Multi (ms)", mode: "min", dec: 2 },
-    ];
-    const bestByCol = {};
-    cols.forEach((c) => {
-      if (!c.mode) return;
-      const vals = rows.map((r) => r[c.key]).filter((v) => v !== null && v !== undefined);
-      if (vals.length) {
-        bestByCol[c.key] = c.mode === "max" ? Math.max(...vals) : Math.min(...vals);
+      const latChip = document.createElement("span");
+      latChip.className = "chip chip-sm tabular";
+      if (d.latency_ms !== null && d.latency_ms !== undefined) {
+        latChip.textContent = `${Number(d.latency_ms).toFixed(2)} ms`;
+      } else {
+        latChip.appendChild(pendingChip());
       }
-    });
+      head.appendChild(latChip);
+      card.appendChild(head);
 
-    const thead = document.createElement("thead");
-    const hr = document.createElement("tr");
-    cols.forEach((c) => {
-      const th = document.createElement("th");
-      th.textContent = c.label;
-      hr.appendChild(th);
-    });
-    thead.appendChild(hr);
-    tbl.appendChild(thead);
+      const grid = document.createElement("div");
+      grid.className = "deployed-metrics";
+      const fields = [
+        ["Accuracy", d.accuracy, "%", 2],
+        ["Precision", d.precision, "%", 2],
+        ["Recall", d.recall, "%", 3],
+        ["F1", d.f1, "", 4],
+      ];
+      if ("threshold" in d) fields.push(["Threshold", d.threshold, "", 4]);
+      if ("false_alarm_rate" in d) fields.push(["False-alarm rate", d.false_alarm_rate, "", null]);
+      if ("macro_f1" in d) fields.push(["Macro-F1", d.macro_f1, "", 4]);
+      if ("weighted_f1" in d) fields.push(["Weighted-F1", d.weighted_f1, "", 4]);
 
-    const tbody = document.createElement("tbody");
-    rows.forEach((r) => {
-      const tr = document.createElement("tr");
-      cols.forEach((c) => {
-        const td = document.createElement("td");
-        if (c.key === "model") {
-          td.textContent = r.model;
-          if (r.status === "not_built") {
-            const sp = pendingChip("Not built");
-            sp.style.marginLeft = "8px";
-            td.appendChild(sp);
-          }
-        } else if (r.status === "not_built" && r[c.key] === null) {
-          td.appendChild(pendingChip("Not built"));
-        } else {
-          renderCellVal(td, r[c.key], "", c.dec);
-          if (r[c.key] !== null && r[c.key] === bestByCol[c.key]) {
-            td.classList.add("best-cell");
-          }
-        }
-        tr.appendChild(td);
+      fields.forEach(([lbl, val, sfx, dec]) => {
+        const item = document.createElement("div");
+        item.className = "dm-item";
+        const k = document.createElement("span");
+        k.className = "kv-k";
+        k.textContent = lbl;
+        const v = document.createElement("span");
+        v.className = "dm-val";
+        renderCellVal(v, val, sfx, dec);
+        item.appendChild(k);
+        item.appendChild(v);
+        grid.appendChild(item);
       });
-      tbody.appendChild(tr);
+      card.appendChild(grid);
+
+      const note = document.createElement("div");
+      note.className = "muted";
+      note.textContent = d.note || "";
+      card.appendChild(note);
+      depBox.appendChild(card);
     });
-    tbl.appendChild(tbody);
   }
 
   function renderPerClassTable(rows) {
@@ -760,43 +705,7 @@
       benchmarksData = await resp.json();
       benchmarksLoaded = true;
       $("bench-dataset").textContent = benchmarksData.dataset || "";
-      renderComparisonTable(benchmarksData.comparison || []);
-      renderBarChart("chart-bin-f1", benchmarksData.comparison || [], "f1", "#10b981");
-      renderBarChart("chart-macro-f1", benchmarksData.comparison || [], "macro_f1", "#f59e0b");
-
-      const depBox = $("bench-deployed");
-      depBox.innerHTML = "";
-      (benchmarksData.deployed || []).forEach((d) => {
-        const card = document.createElement("div");
-        card.className = "deployed-card";
-        const h4 = document.createElement("h4");
-        h4.textContent = d.model;
-        card.appendChild(h4);
-
-        const grid = document.createElement("div");
-        grid.className = "deployed-metrics";
-        [["Accuracy", d.accuracy, "%", 2], ["Precision", d.precision, "%", 2], ["Recall", d.recall, "%", 3], ["F1", d.f1, "", 4]].forEach(([lbl, val, sfx, dec]) => {
-          const item = document.createElement("div");
-          item.className = "dm-item";
-          const k = document.createElement("span");
-          k.className = "kv-k";
-          k.textContent = lbl;
-          const v = document.createElement("span");
-          v.className = "tabular strong";
-          renderCellVal(v, val, sfx, dec);
-          item.appendChild(k);
-          item.appendChild(v);
-          grid.appendChild(item);
-        });
-        card.appendChild(grid);
-
-        const note = document.createElement("div");
-        note.className = "muted";
-        note.textContent = d.note || "";
-        card.appendChild(note);
-        depBox.appendChild(card);
-      });
-
+      renderDeployedCards(benchmarksData.deployed || []);
       renderPerClassTable(benchmarksData.per_class || []);
 
       const stressBox = $("bench-stress");

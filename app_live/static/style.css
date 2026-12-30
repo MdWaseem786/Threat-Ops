@@ -584,16 +584,33 @@ body {
 .f1-red { background: rgba(239, 68, 68, 0.16); color: #fca5a5; font-weight: 700; }
 .row-note { font-size: 11px; color: var(--muted); font-style: italic; margin-left: 6px; }
 
-.deployed-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: calc(var(--space) * 2); }
+.deployed-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--space) * 2); }
 .deployed-card {
   background: var(--panel-alt);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: calc(var(--space) * 1.5);
+  padding: calc(var(--space) * 2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
-.deployed-card h4 { margin: 0 0 8px; font-size: 13px; color: var(--text); }
-.deployed-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
-.dm-item { display: flex; flex-direction: column; gap: 2px; }
+.deployed-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.deployed-role { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--accent); }
+.deployed-card h4 { margin: 2px 0 0; font-size: 15px; color: var(--text); }
+.deployed-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.dm-item { display: flex; flex-direction: column; gap: 2px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+.dm-val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
+.pipeline-line {
+  margin-top: calc(var(--space) * 2);
+  padding: 10px 14px;
+  text-align: center;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
 
 .stress-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space); }
 .stress-item {
@@ -669,6 +686,10 @@ body {
   margin: auto;
   border-radius: 8px;
   border: 1px solid var(--border);
+}
+
+@media (max-width: 1100px) {
+  .deployed-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 1200px) {

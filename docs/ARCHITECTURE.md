@@ -88,7 +88,6 @@ flowchart LR
 | Lab attacker helper & smoke test | `scripts/attack.sh`, `scripts/live_smoke.py` |
 
 ## 9. Not Built
-- **Isolation Forest anomaly layer** — Planned, not built
 - **Live packet capture and flow extraction** — Planned, not built
 - **Automated retraining loop** — Planned, not built
 - **Wazuh integration** — Planned, not built

@@ -196,8 +196,10 @@ def test_api_benchmarks_state_and_unblock_http(tmp_path):
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/benchmarks", timeout=5) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         assert resp.status == 200
-        assert "comparison" in data and "per_class" in data and "deployed" in data and "stress" in data
-        assert any(r["model"] == "Isolation Forest" and r.get("status") == "not_built" for r in data["comparison"])
+        assert "deployed" in data and len(data["deployed"]) == 2
+        assert "per_class" in data and len(data["per_class"]) == 13
+        assert "comparison" not in data
+        assert "stress" in data
 
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=5) as resp:
             st = json.loads(resp.read().decode("utf-8"))
